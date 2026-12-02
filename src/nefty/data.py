@@ -12,27 +12,72 @@ import pandas as pd
 from . import config
 
 
-def extract_original(zip_path: str | Path, dest: str | Path = "/content/data",
-                     member_filter: str = "IDS_Dataset/Original") -> list[Path]:
-    """원본 zip에서 `member_filter` 경로의 CSV만 압축 해제하고 경로 목록을 돌려준다.
+def _norm(text: str) -> str:
+    return re.sub(r"[\s_\-]+", "", text.lower())
 
-    Drive 원본은 건드리지 않고 Colab 임시 공간(dest)에만 푼다.
-    """
-    dest = Path(dest)
-    dest.mkdir(parents=True, exist_ok=True)
+
+def _matches(path: str, tokens: list[str]) -> bool:
+    p = _norm(path)
+    return all(t in p for t in tokens)
+
+
+def list_zip_tree(zip_path: str | Path, max_depth: int = 2, _prefix: str = "", _depth: int = 0) -> list[str]:
+    """zip 안의 파일 목록(중첩 zip 안까지)을 '바깥.zip!/안쪽경로' 형태로 돌려준다. 진단용."""
     out = []
     with zipfile.ZipFile(zip_path) as z:
         for name in z.namelist():
-            if member_filter in name and name.lower().endswith(".csv"):
+            out.append(_prefix + name)
+            if name.lower().endswith(".zip") and _depth < max_depth:
+                import io
+                with z.open(name) as f:
+                    inner = io.BytesIO(f.read())
+                out += list_zip_tree(inner, max_depth, _prefix + name + "!/", _depth + 1)
+    return out
+
+
+def extract_original(zip_path: str | Path, dest: str | Path = "/content/data",
+                     member_filter: str = "IDS_Dataset/Original", max_depth: int = 2,
+                     _prefix: str = "", _depth: int = 0) -> list[Path]:
+    """원본 zip에서 `member_filter`에 해당하는 CSV만 압축 해제하고 경로 목록을 돌려준다.
+
+    - 경로 비교는 대소문자·공백·`_`·`-`를 무시한다 ('IDS_Dataset/Original' ≒ 'IDS Dataset/original').
+    - zip 안에 zip이 들어 있으면(예: IDS_Dataset.zip) 그 안까지 찾아 들어간다.
+      바깥 경로+안쪽 경로를 합쳐 비교하므로 'IDS_Dataset.zip' 안의 'Original/*.csv'도 찾는다.
+    - Drive 원본은 건드리지 않고 Colab 임시 공간(dest)에만 푼다.
+    """
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    tokens = [_norm(t) for t in member_filter.split("/") if t]
+    out: list[Path] = []
+    with zipfile.ZipFile(zip_path) as z:
+        names = z.namelist()
+        for name in names:
+            if name.lower().endswith(".csv") and _matches(_prefix + name, tokens):
                 target = dest / name
                 if not target.exists():
                     z.extract(name, dest)
                 out.append(target)
-    if not out:
-        tops = sorted({n.split("/")[0] + ("/" + n.split("/")[1] if n.count("/") > 1 else "") for n in z.namelist()})
+        if not out and _depth < max_depth:
+            inner_zips = [n for n in names if n.lower().endswith(".zip")]
+            # 필터 단어가 들어간 안쪽 zip을 먼저, 없으면 전부 확인
+            first = [n for n in inner_zips if any(t in _norm(n) for t in tokens)]
+            for name in first or inner_zips:
+                inner_dir = dest / Path(name).stem
+                inner_path = dest / name
+                if not inner_path.exists():
+                    z.extract(name, dest)
+                found = extract_original(inner_path, inner_dir, member_filter, max_depth,
+                                         _prefix + name + "!/", _depth + 1)
+                out += found
+                if found and first:
+                    break
+    if not out and _depth == 0:
+        tree = list_zip_tree(zip_path, max_depth=max_depth)
+        csv_like = [n for n in tree if n.lower().endswith((".csv", ".zip"))]
         raise FileNotFoundError(
-            f"zip 안에 '{member_filter}' 경로의 CSV가 없습니다: {zip_path}\n"
-            f"zip 상위 경로: {tops[:30]}\n→ 위 목록에서 Original CSV 경로를 찾아 member_filter로 넘기세요.")
+            f"zip 안에서 '{member_filter}' 에 해당하는 CSV를 찾지 못했습니다: {zip_path}\n"
+            f"zip 안의 csv/zip 파일 (최대 60개):\n  " + "\n  ".join(csv_like[:60]) +
+            "\n→ 위 목록에서 Original CSV가 있는 경로의 폴더명을 0단계 ZIP_MEMBER_FILTER에 넣으세요.")
     return sorted(out)
 
 
