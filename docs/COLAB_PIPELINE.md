@@ -131,4 +131,5 @@ UIA-IOT-IDS dataset Comprehensive IoT network intr.zip        ← Drive 02 폴�
 | 나머지 | 원본 Flow 통계 컬럼 그대로 (파일마다 다르면 합집합, 없는 값은 빈칸) |
 
 - `ids_original_merged_info.json`: 그룹·파일별 행 수, 파일별 누락 컬럼, 생성 시각.
+- 준비 순서: ① Drive에 통합 CSV가 있으면 그대로 사용(정보 파일이 없으면 CSV에서 다시 계산) → ② 같은 세션의 `/content`에 있으면 Drive로 복사만 → ③ 둘 다 없을 때만 원본 zip에서 새로 생성.
 - 학습 시 `label_v1`이 있는 행만 읽고, 모델 입력에서는 위 5개 추가 컬럼과 메타 컬럼을 뺀다.

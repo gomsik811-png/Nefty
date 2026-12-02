@@ -85,14 +85,25 @@ META_ADDED = ["row_id", "attack_group", "attack_type", "source_file", "label_v1"
 
 
 def _copy_to_drive(src: Path, dst: Path, retries: int = 3) -> None:
-    """Drive(FUSE)는 방금 쓴 파일의 시각 변경(copy2)을 지원하지 않으므로 내용만 복사한다."""
+    """Colab 임시 파일을 Drive로 복사한다.
+
+    - Drive(FUSE)는 방금 쓴 파일의 시각 변경(copy2)을 지원하지 않으므로 내용만 복사한다.
+    - 복사가 중간에 끊겨도 반쪽짜리 파일이 정식 이름으로 남지 않게 `.partial`로 쓴 뒤 이름을 바꾼다.
+    """
+    import os
     import shutil
     import time
 
+    tmp = dst.with_name(dst.name + ".partial")
     for attempt in range(retries):
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+            shutil.copyfile(src, tmp)
+            try:
+                os.replace(tmp, dst)
+            except OSError:          # 이름 바꾸기가 안 되면 정식 이름으로 직접 복사
+                shutil.copyfile(src, dst)
+                tmp.unlink(missing_ok=True)
             return
         except OSError:
             if attempt == retries - 1:
@@ -140,49 +151,91 @@ def build_merged_csv(csv_paths: list[Path], out_path: str | Path, chunksize: int
             "groups": groups, "files": files}
 
 
+def info_from_merged(path: str | Path, chunksize: int = 1_000_000) -> dict:
+    """정보 파일이 없을 때 통합 CSV를 훑어 그룹·파일별 행 수를 다시 계산한다 (필요한 3개 컬럼만 읽음)."""
+    path = Path(path)
+    columns = list(pd.read_csv(path, nrows=0).columns)
+    counts = None
+    for chunk in pd.read_csv(path, usecols=["attack_group", "source_file", "label_v1"],
+                             chunksize=chunksize, keep_default_na=False):
+        c = chunk.groupby(["attack_group", "source_file", "label_v1"]).size()
+        counts = c if counts is None else counts.add(c, fill_value=0)
+    counts = counts.astype(int).reset_index(name="rows")
+    counts["label_v1"] = counts["label_v1"].replace("", "(제외)")
+    files = [{"file": f"{r.attack_group}/{r.source_file}", "group": r.attack_group, "rows": int(r.rows),
+              "label_v1": r.label_v1, "missing_columns": []} for r in counts.itertuples()]
+    groups = (counts.groupby(["attack_group", "label_v1"], as_index=False)
+              .agg(files=("source_file", "count"), rows=("rows", "sum"))
+              .rename(columns={"attack_group": "group"}).to_dict("records"))
+    return {"total_rows": int(counts["rows"].sum()), "n_files": len(files), "columns": columns,
+            "groups": groups, "files": files, "size_mb": round(path.stat().st_size / 1e6, 1),
+            "note": "정보 파일이 없어 통합 CSV에서 다시 계산함 (파일별 누락 컬럼 정보 없음)"}
+
+
 def ensure_merged(raw_dir: str | Path, out_dir: str | Path, name: str = "ids_original_merged.csv",
                   member_filter: str = "IDS_Dataset/Original", tmp_dir: str | Path = "/content",
                   zip_path: str | Path | None = None) -> tuple[Path, bool, dict]:
-    """통합 CSV를 Drive에 한 번만 만들어 두고, 이후에는 그 파일을 바로 쓴다.
+    """통합 CSV를 준비한다. **이미 있으면 절대 다시 만들지 않는다.**
 
-    - 원본 zip(02 폴더)은 수정하지 않는다. 압축 해제·병합은 Colab 임시 공간에서 한다.
-    - 저장: <out_dir>/<name> 와 정보 파일 <stem>_info.json (정보 파일이 있어야 완료로 본다).
-    - Drive 쓰기는 모두 Colab 임시 공간에 먼저 만든 뒤 복사한다(Drive FUSE에 직접 쓰면 실패할 때가 있음).
-    - 같은 세션에서 다시 실행하면 임시 공간에 남은 통합 CSV를 재사용해 Drive 저장만 다시 한다.
-    반환: (통합 CSV 경로, 이번에 새로 만들었는지, 정보 dict)
+    확인 순서
+    1) Drive `<out_dir>/<name>` 이 있으면 그대로 사용 (정보 파일이 없으면 CSV에서 다시 계산해 저장 시도)
+    2) Colab 임시 공간 `/content/<name>` 이 있으면(같은 세션에서 만든 것) Drive로 복사만 하고 사용
+    3) 둘 다 없을 때만 원본 zip을 풀어 새로 만든다 (원본 zip은 수정하지 않음)
+    반환: (Drive 통합 CSV 경로, 이번에 새로 만들었는지, 정보 dict)
     """
     import json
     import shutil
     from datetime import datetime
 
-    out_dir = Path(out_dir)
+    out_dir, tmp_dir = Path(out_dir), Path(tmp_dir)
     info_name = f"{Path(name).stem}_info.json"
     merged, info_path = out_dir / name, out_dir / info_name
-    if merged.exists() and info_path.exists():
-        return merged, False, json.loads(info_path.read_text(encoding="utf-8"))
-
-    tmp_dir = Path(tmp_dir)
     local_merged, local_info = tmp_dir / name, tmp_dir / info_name
-    if local_merged.exists() and local_info.exists():
-        print("이 세션에서 만든 통합 CSV를 재사용합니다:", local_merged)
-        info = json.loads(local_info.read_text(encoding="utf-8"))
-    else:
-        raw_dir = Path(raw_dir)
-        zip_path = Path(zip_path) if zip_path else find_raw_zip(raw_dir)
-        local_zip = tmp_dir / "raw.zip"
-        print("원본 zip을 Colab 임시 공간으로 복사:", zip_path.name)
-        shutil.copy(zip_path, local_zip)
-        csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
-        print(f"Original CSV {len(csvs)}개를 하나로 합치는 중...")
-        info = build_merged_csv(csvs, local_merged)
-        info.update({"source_zip": zip_path.name, "member_filter": member_filter,
-                     "created_at": f"{datetime.now():%Y-%m-%d %H:%M}",
-                     "size_mb": round(local_merged.stat().st_size / 1e6, 1)})
-        local_info.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    def _save_info(info: dict) -> None:
+        local_info.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            _copy_to_drive(local_info, info_path)
+        except OSError as e:   # 정보 파일 저장 실패는 학습을 막지 않는다
+            print("⚠️ 정보 파일을 Drive에 저장하지 못했습니다 (다음 실행 때 다시 계산):", e)
+
+    # 1) Drive에 이미 있음 → 사용
+    if merged.exists():
+        print("✔ Drive에 통합 CSV가 있어 그대로 사용합니다:", merged)
+        if info_path.exists():
+            return merged, False, json.loads(info_path.read_text(encoding="utf-8"))
+        print("  정보 파일이 없어 통합 CSV에서 행 수를 다시 계산합니다...")
+        info = info_from_merged(merged)
+        _save_info(info)
+        return merged, False, info
+
+    # 2) 이 세션의 임시 공간에 있음 → Drive로 복사만
+    if local_merged.exists():
+        print("✔ 이 세션에서 만든 통합 CSV를 Drive로 복사합니다:", local_merged)
+        info = (json.loads(local_info.read_text(encoding="utf-8")) if local_info.exists()
+                else info_from_merged(local_merged))
+        _copy_to_drive(local_merged, merged)
+        _save_info(info)
+        return merged, False, info
+
+    # 3) 어디에도 없음 → 새로 만든다
+    print("통합 CSV가 없어 새로 만듭니다 (처음 한 번).")
+    raw_dir = Path(raw_dir)
+    zip_path = Path(zip_path) if zip_path else find_raw_zip(raw_dir)
+    local_zip = tmp_dir / "raw.zip"
+    print("원본 zip을 Colab 임시 공간으로 복사:", zip_path.name)
+    shutil.copy(zip_path, local_zip)
+    csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
+    print(f"Original CSV {len(csvs)}개를 하나로 합치는 중...")
+    tmp_build = tmp_dir / (name + ".building")
+    info = build_merged_csv(csvs, tmp_build)
+    tmp_build.replace(local_merged)          # 병합이 끝까지 끝난 경우에만 정식 이름
+    info.update({"source_zip": zip_path.name, "member_filter": member_filter,
+                 "created_at": f"{datetime.now():%Y-%m-%d %H:%M}",
+                 "size_mb": round(local_merged.stat().st_size / 1e6, 1)})
     print(f"Drive에 저장 중... ({info['size_mb']:,} MB)")
     _copy_to_drive(local_merged, merged)
-    _copy_to_drive(local_info, info_path)   # 정보 파일은 마지막에: 이게 있어야 '완료'
+    _save_info(info)
     return merged, True, info
 
 
