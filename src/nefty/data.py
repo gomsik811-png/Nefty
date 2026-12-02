@@ -107,10 +107,21 @@ def ensure_extracted(raw_dir: str | Path, target_name: str = "IDS_Dataset_Origin
     local_zip = tmp_dir / "raw.zip"
     shutil.copy(zip_path, local_zip)
     csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
-    for p in csvs:
+    import time
+
+    for i, p in enumerate(csvs, 1):
         dst = target / p.parent.name / p.name
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, dst)
+        # Drive(FUSE)는 방금 쓴 파일의 시각·권한 변경(copy2/copystat)을 지원하지 않으므로 내용만 복사한다.
+        for attempt in range(3):
+            try:
+                shutil.copyfile(p, dst)
+                break
+            except OSError:
+                if attempt == 2:
+                    raise
+                time.sleep(2)
+        print(f"  [{i}/{len(csvs)}] {p.parent.name}/{p.name}")
     marker.write_text(
         f"source_zip: {zip_path.name}\nmember_filter: {member_filter}\nfiles: {len(csvs)}\n"
         f"extracted_at: {datetime.now():%Y-%m-%d %H:%M}\n", encoding="utf-8")
