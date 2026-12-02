@@ -31,7 +31,7 @@ requirements.txt                └ splits/ 공통 분할                  모�
 ① 준비      Drive 마운트 → GitHub 코드 가져오기(REF 고정) → 라이브러리 버전 기록
 ② 데이터    Drive 통합 CSV(03/merged) 로드. 없으면 원본 zip(zip 안의 zip)을 풀어 Original CSV 75개를 하나로 합쳐 1회 저장
 ③ 라벨      label-v1 매핑 (Normal·DDoS·DoS·Reconnaissance·Mirai), 나머지 그룹 제외
-④ 분할      Drive의 공통 분할(splits/split_v1) 로드. 없을 때만 데이터 담당이 생성
+④ 분할      Drive의 공통 분할(splits/split_v2) 로드. 없으면 생성 (특성이 같은 행을 묶은 그룹 단위 층화, §9)
 ⑤ 전처리    전처리기를 train으로만 fit → train/valid/test에 transform
 ⑥ 학습      모델 학습, 튜닝은 valid 기준
 ⑦ 평가      valid 지표 기록. test는 최종 선정 후 1회만
@@ -90,7 +90,7 @@ requirements.txt                └ splits/ 공통 분할                  모�
 | --- | --- | --- |
 | 공격 그룹 | **확정**: CSV 폴더명 `Original/<그룹>/` → `attack_group` 컬럼 (Benign·DDoS·DoS·Recon·Mirai 사용) | 2026-12-02 zip 구조 확인 |
 | 메타·누수 컬럼 | 노트북이 이름 규칙·클래스 1:1 대응으로 자동 탐지, 실행 시 확인 | 첫 실행 |
-| 분할 기준 (세션/시간 정보 유무) | 기본은 층화 무작위, 세션 정보 있으면 그룹 분할 | 데이터 확보 후 (D3) |
+| 분할 기준 | **확정: split_v2** (특성 동일 행 그룹 단위 층화, §9). 파일·세션 단위 분할은 최종 후보 일반화 확인용 | 2026-12-02 결정 |
 | 학습 데이터 규모 | 전처리 결과에 따라 결정 | 전처리 후 |
 | Drive 바로가기 경로 이름 | `DRIVE_ROOT` 변수 | 각자 |
 
@@ -121,3 +121,15 @@ UIA-IOT-IDS dataset Comprehensive IoT network intr.zip        ← Drive 02 폴�
 - `ids_original_merged_info.json`: 그룹·파일별 행 수, 파일별 누락 컬럼, 생성 시각.
 - 준비 순서: ① Drive에 통합 CSV가 있으면 그대로 사용(정보 파일이 없으면 CSV에서 다시 계산) → ② 같은 세션의 `/content`에 있으면 Drive로 복사만 → ③ 둘 다 없을 때만 원본 zip에서 새로 생성.
 - 학습 시 `label_v1`이 있는 행만 읽고, 모델 입력에서는 위 5개 추가 컬럼과 메타 컬럼을 뺀다.
+
+## 9. 공통 분할 split_v2 (2026-12-02)
+
+| 항목 | 내용 |
+| --- | --- |
+| 방식 | 원본 행은 지우지 않는다. 특성 후보 컬럼(메타·누수·추가 컬럼을 뺀 숫자 컬럼) 값이 완전히 같은 행을 한 그룹(`group_id`)으로 묶고, 그룹 단위로 70/15/15 층화 분할 (seed 42) |
+| 층 | 그룹의 라벨. 한 그룹에 라벨이 둘 이상이면 `mixed`. 그룹 수가 10개 미만인 층은 train에 넣음 |
+| 파일 | Drive `03…/splits/split_v2.csv` (`row_id, split, group_id`). split_v1 파일은 그대로 둔다 |
+| 검증 | 불러올 때마다 두 split에 걸친 그룹이 있으면 오류. 그룹 수·중복 그룹·라벨 충돌 그룹·split별 클래스 비율을 `run_info.json`의 `split_report`에 기록 |
+| 바꾼 이유 | 원본 정상 센서 파일 14개에 완전히 같은 행이 파일당 약 33%(총 521,163행, 전부 Normal) 있다. 행 단위 무작위 분할(split_v1)에서는 복사본이 train과 valid/test에 나뉘어 **Normal FPR이 부풀려진다**. 근거와 대안 비교는 `docs/EVAL_SELECTION.md` §2 |
+| 주의 | split_v1로 낸 run은 split_v2 결과와 직접 비교하지 않는다. 모델 선정 비교표는 split_v2 결과만 쓴다 |
+

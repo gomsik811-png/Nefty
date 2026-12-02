@@ -32,7 +32,7 @@ SEED = 42
 LABEL_VERSION = "label-v1"
 CLASSES = ["Normal", "DDoS", "DoS", "Reconnaissance", "Mirai"]   # 모델 출력 확률의 열 순서
 CLASS_TO_ID = {c: i for i, c in enumerate(CLASSES)}
-SPLIT_VERSION = "split_v1"
+SPLIT_VERSION = "split_v2"   # v1: 행 단위 층화 무작위 (중복 누수로 폐기, docs EVAL_SELECTION §2)
 
 # CSV 폴더명(Original/<그룹>/) 앞부분 → label-v1. 'ddos'를 'dos'보다 먼저 본다. 나머지 그룹은 제외.
 LABEL_RULES = [("ddos", "DDoS"), ("dos", "DoS"), ("recon", "Reconnaissance"), ("mirai", "Mirai"),
@@ -268,33 +268,81 @@ def leak_columns(df: pd.DataFrame, y: pd.Series, exclude=(), max_unique: int = 1
 
 # ============================================================================
 # ④ 공통 분할 (row_id 기준, Drive에 한 번 저장하고 모두 같은 파일을 쓴다)
+#    split_v2: 원본 행은 지우지 않고, 특성 값이 완전히 같은 행을 한 그룹으로 묶어 그룹 단위로 나눈다.
+#    이유: 원본 정상 센서 파일에 같은 행이 약 33% 있어, 행 단위 무작위 분할(split_v1)에서는
+#    복사본이 train과 valid/test에 나뉘어 Normal FPR이 부풀려진다. (docs EVAL_SELECTION §2)
 # ============================================================================
-def make_split(row_id: np.ndarray, y: np.ndarray, valid_size: float = 0.15, test_size: float = 0.15) -> pd.DataFrame:
-    """라벨 층화 무작위 분할 표(row_id, split). 리샘플링은 여기서 하지 않는다."""
+SPLIT_NAMES = ["train", "valid", "test"]
+MIN_STRATUM_GROUPS = 10   # 그룹 수가 이보다 적은 층은 층화하지 않고 train에 넣는다
+
+
+def group_keys(X: pd.DataFrame) -> np.ndarray:
+    """특성 값이 완전히 같은 행에 같은 키(uint64)를 준다. inf·결측은 결측 하나로, -0.0은 0.0으로 본다."""
+    X = X.replace([np.inf, -np.inf], np.nan).astype("float32") + np.float32(0.0)
+    X = X.mask(X.isna())   # 결측의 비트 표현을 하나로 맞춘다
+    return pd.util.hash_pandas_object(X, index=False).to_numpy()
+
+
+def make_split(row_id: np.ndarray, y: np.ndarray, group_id: np.ndarray,
+               valid_size: float = 0.15, test_size: float = 0.15) -> pd.DataFrame:
+    """그룹 단위 층화 분할 표(row_id, split, group_id). 같은 그룹은 항상 같은 split에 들어간다.
+
+    층 = 그룹의 라벨 (그룹 안 라벨이 둘 이상이면 'mixed'). 리샘플링은 여기서 하지 않는다.
+    """
     from sklearn.model_selection import train_test_split
+    rows = pd.DataFrame({"row_id": row_id, "y": y, "group_id": group_id})
+    groups = rows.groupby("group_id")["y"].agg(["first", "nunique"])
+    groups["stratum"] = np.where(groups["nunique"] > 1, "mixed", groups["first"].astype(str))
+    counts = groups["stratum"].value_counts()
+    rare = groups["stratum"].isin(counts[counts < MIN_STRATUM_GROUPS].index)
+
+    assign = pd.Series("train", index=groups.index)
+    strat = groups.loc[~rare]
     holdout = valid_size + test_size
-    tr, ho = train_test_split(range(len(row_id)), test_size=holdout, stratify=y, random_state=SEED)
-    va, te = train_test_split(ho, test_size=test_size / holdout, stratify=y[ho], random_state=SEED)
-    out = pd.DataFrame({"row_id": row_id, "split": "train"})
-    out.loc[list(va), "split"] = "valid"
-    out.loc[list(te), "split"] = "test"
-    return out
+    tr, ho = train_test_split(strat.index, test_size=holdout, stratify=strat["stratum"], random_state=SEED)
+    va, te = train_test_split(ho, test_size=test_size / holdout, stratify=strat.loc[ho, "stratum"],
+                              random_state=SEED)
+    assign.loc[va], assign.loc[te] = "valid", "test"
+    return pd.DataFrame({"row_id": rows["row_id"], "split": rows["group_id"].map(assign).values,
+                         "group_id": rows["group_id"]})
 
 
-def load_or_make_split(df: pd.DataFrame, y: pd.Series, splits_dir: Path) -> tuple[pd.Series, str]:
-    """각 행의 분할 이름(train/valid/test)과 설명을 돌려준다. 파일이 없을 때만 새로 만든다."""
+def split_report(table: pd.DataFrame, y: np.ndarray) -> dict:
+    """분할 검증·기록용 요약: 그룹 수, 중복 그룹, 라벨 충돌 그룹, split을 넘나드는 그룹 수."""
+    t = table.assign(y=np.asarray(y))
+    g = t.groupby("group_id").agg(size=("y", "size"), labels=("y", "nunique"), splits=("split", "nunique"))
+    dup, mixed = g[g["size"] > 1], g[g["labels"] > 1]
+    return {"rows": int(len(t)), "groups": int(len(g)),
+            "dup_groups": int(len(dup)), "dup_group_rows": int(dup["size"].sum()),
+            "dup_extra_rows": int((dup["size"] - 1).sum()),
+            "mixed_groups": int(len(mixed)), "mixed_group_rows": int(mixed["size"].sum()),
+            "groups_across_splits": int((g["splits"] > 1).sum()),
+            "class_share": {s: {CLASSES[int(k)]: round(float(v), 4) for k, v in
+                                t.loc[t["split"] == s, "y"].value_counts(normalize=True).sort_index().items()}
+                            for s in SPLIT_NAMES}}
+
+
+def load_or_make_split(df: pd.DataFrame, y: pd.Series, key_cols: list[str],
+                       splits_dir: Path) -> tuple[pd.Series, str, dict]:
+    """각 행의 분할 이름(train/valid/test), 설명, 검증 요약을 돌려준다. 파일이 없을 때만 새로 만든다."""
     path = splits_dir / f"{SPLIT_VERSION}.csv"
     if path.exists():
-        table, how = pd.read_csv(path), "Drive의 공통 분할을 불러왔다"
+        table, how = pd.read_csv(path, dtype={"group_id": "uint64"}), "Drive의 공통 분할을 불러왔다"
     else:
-        table = make_split(df["row_id"].values, y.values)
+        table = make_split(df["row_id"].values, y.values, group_keys(df[key_cols]))
         splits_dir.mkdir(parents=True, exist_ok=True)
         table.to_csv(path, index=False)
-        how = "공통 분할을 새로 만들어 Drive에 저장했다 (라벨 층화 무작위, 70/15/15)"
-    split = df["row_id"].map(table.set_index("row_id")["split"])
+        how = (f"공통 분할을 새로 만들어 Drive에 저장했다 (특성 {len(key_cols)}개가 같은 행을 묶은 "
+               "그룹 단위 층화, 70/15/15)")
+    table = table.set_index("row_id")
+    split = df["row_id"].map(table["split"])
     if split.isna().any():
         raise ValueError(f"분할 파일에 없는 행이 {split.isna().sum():,}개 있습니다. 데이터가 바뀌었다면 SPLIT_VERSION을 올리세요.")
-    return split, how
+    report = split_report(pd.DataFrame({"split": split.values,
+                                        "group_id": df["row_id"].map(table["group_id"]).values}), y.values)
+    if report["groups_across_splits"]:
+        raise ValueError(f"두 split 이상에 걸친 그룹이 {report['groups_across_splits']:,}개 있습니다. 분할 파일을 확인하세요.")
+    return split, how, report
 
 
 # ============================================================================
@@ -400,10 +448,14 @@ def load_dataset(drive_root: str | Path = "auto", preprocess: str = "raw", prepr
     steps.append(f"컬럼 정리: 메타 컬럼 {len(meta)}개" + (f"와 누수 의심 컬럼 {len(leaks)}개" if leaks else "")
                  + "를 특성에서 뺐다.")
 
-    # ④ 분할
-    split, how = load_or_make_split(df, y, paths["splits"])
-    sizes = split.value_counts().reindex(["train", "valid", "test"]).fillna(0).astype(int).to_dict()
+    # ④ 분할 (그룹 키 = 특성 후보: 메타·누수·추가 컬럼을 뺀 숫자 컬럼, 전처리와 무관하게 하나로 고정)
+    key_cols = [c for c in df.columns if c not in non_feature and pd.api.types.is_numeric_dtype(df[c])]
+    split, how, split_info = load_or_make_split(df, y, key_cols, paths["splits"])
+    sizes = split.value_counts().reindex(SPLIT_NAMES).fillna(0).astype(int).to_dict()
     steps.append(f"분할: {how} — train {sizes['train']:,} / valid {sizes['valid']:,} / test {sizes['test']:,}건.")
+    steps.append(f"분할 검증: 그룹 {split_info['groups']:,}개 중 같은 특성 행이 2개 이상인 그룹 "
+                 f"{split_info['dup_groups']:,}개({split_info['dup_group_rows']:,}행), 라벨이 섞인 그룹 "
+                 f"{split_info['mixed_groups']:,}개({split_info['mixed_group_rows']:,}행), split을 넘나드는 그룹 0개.")
     train_mask = split == "train"
     if sample_per_class:
         idx = (df.index[train_mask].to_series().groupby(y[train_mask])
@@ -428,6 +480,7 @@ def load_dataset(drive_root: str | Path = "auto", preprocess: str = "raw", prepr
         prep=prep, raw_sample=df.loc[valid_mask, raw_cols].head(2000).reset_index(drop=True),
         info={"drive_root": str(root), "merged_csv": str(merged), "n_raw": merge_info["total_rows"],
               "label_counts": label_counts, "split_version": SPLIT_VERSION, "split_sizes": sizes,
+              "split_report": split_info, "split_key_columns": key_cols,
               "n_train": int(train_mask.sum()), "sample_per_class": sample_per_class,
               "meta_columns": meta, "leak_columns": leaks, "seed": SEED, "steps": steps})
     del df
