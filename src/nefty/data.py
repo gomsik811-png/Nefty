@@ -97,14 +97,24 @@ def load_csvs(paths: list[Path], usecols=None) -> pd.DataFrame:
     """CSV 여러 개를 합쳐 로드한다. 숫자 컬럼은 float32로 줄여 메모리를 아낀다."""
     frames = []
     for p in paths:
+        p = Path(p)
         df = pd.read_csv(p, usecols=usecols, low_memory=False)
-        df["source_file"] = Path(p).name
+        df["source_file"] = p.name
+        df["attack_group"] = p.parent.name     # 예: DDoS, Benign, Recon (Original/<그룹>/파일.csv)
+        df["attack_type"] = p.stem             # 예: DDoS_ICMP_Flood
         frames.append(df)
     df = pd.concat(frames, ignore_index=True)
     num = df.select_dtypes(include="float64").columns
     df[num] = df[num].astype("float32")
     df.insert(0, "row_id", np.arange(len(df), dtype=np.int64))
     return df
+
+
+def filter_csv_paths(paths: list[Path]) -> tuple[list[Path], list[Path]]:
+    """폴더명(공격 그룹)이 label-v1로 매핑되는 CSV만 남긴다. 반환: (사용, 제외)."""
+    used = [Path(p) for p in paths if to_label(Path(p).parent.name)]
+    skipped = [Path(p) for p in paths if not to_label(Path(p).parent.name)]
+    return used, skipped
 
 
 def map_labels(df: pd.DataFrame, group_column: str | None = None) -> pd.DataFrame:
@@ -186,7 +196,7 @@ _META_PATTERNS = re.compile(
 
 def suggest_meta_columns(df: pd.DataFrame) -> list[str]:
     """이름으로 보아 식별자·주소·시각 정보인 컬럼(특성으로 쓰면 누수 위험)을 추천한다."""
-    skip = {"row_id", "source_file", "label", "y"}
+    skip = {"row_id", "source_file", "attack_group", "attack_type", "label", "y"}
     return [c for c in df.columns if c not in skip and _META_PATTERNS.search(str(c))]
 
 
@@ -232,4 +242,4 @@ def non_feature_columns() -> list[str]:
     for c in (config.LABEL_COLUMN, config.GROUP_COLUMN, config.SPLIT_GROUP_COLUMN):
         if c:
             cols.append(c)
-    return cols + ["row_id", "source_file", "label", "y"]
+    return cols + ["row_id", "source_file", "attack_group", "attack_type", "label", "y"]

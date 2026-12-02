@@ -28,7 +28,7 @@ GROUP_TO_LABEL = {
 RAW_SCHEMA_VERSION = "raw-v1"
 # TBD(D3): 실제 컬럼명으로 교체. 라벨/그룹 컬럼은 반드시 지정해야 로드가 동작한다.
 LABEL_COLUMN = None          # 세부 공격 유형 컬럼명
-GROUP_COLUMN = None          # 공격 그룹(상위) 컬럼명
+GROUP_COLUMN = "attack_group"  # 로드 시 CSV 상위 폴더명(Original/<그룹>/)으로 만든 컬럼
 # 특성으로 쓰면 누수가 되는 메타 컬럼 (IP, 포트, 시각, Flow ID 등)
 META_COLUMNS: list[str] = []
 # 세션/시간 기준 분할에 쓸 컬럼 (없으면 None → 층화 무작위 분할)
