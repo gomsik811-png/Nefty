@@ -82,6 +82,7 @@ def drive_paths(drive_root: str | Path) -> dict[str, Path]:
     return {
         "raw": root / RAW_DIR,
         "prep": root / PREP_DIR,
+        "merged": root / PREP_DIR / "merged",
         "splits": root / PREP_DIR / "splits",
         "runs": root / MODEL_DIR / "runs",
     }

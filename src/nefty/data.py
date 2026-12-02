@@ -81,51 +81,112 @@ def extract_original(zip_path: str | Path, dest: str | Path = "/content/data",
     return sorted(out)
 
 
-EXTRACT_DONE_MARKER = "_EXTRACT_DONE.txt"
+META_ADDED = ["row_id", "attack_group", "attack_type", "source_file", "label_v1"]
 
 
-def ensure_extracted(raw_dir: str | Path, target_name: str = "IDS_Dataset_Original",
-                     member_filter: str = "IDS_Dataset/Original", tmp_dir: str | Path = "/content",
-                     zip_path: str | Path | None = None) -> tuple[list[Path], bool]:
-    """Original CSV를 Drive에 한 번만 압축 해제해 두고, 이후에는 그 폴더를 바로 읽는다.
+def _copy_to_drive(src: Path, dst: Path, retries: int = 3) -> None:
+    """Drive(FUSE)는 방금 쓴 파일의 시각 변경(copy2)을 지원하지 않으므로 내용만 복사한다."""
+    import shutil
+    import time
 
-    저장 위치: <raw_dir>/<target_name>/<공격그룹>/<파일>.csv  (원본 zip은 그대로 둔다)
-    완료 표시 파일(_EXTRACT_DONE.txt)이 있으면 압축 해제를 건너뛴다.
-    반환: (CSV 경로 목록, 이번에 새로 풀었는지 여부)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(retries):
+        try:
+            shutil.copyfile(src, dst)
+            return
+        except OSError:
+            if attempt == retries - 1:
+                raise
+            time.sleep(2)
+
+
+def build_merged_csv(csv_paths: list[Path], out_path: str | Path, chunksize: int = 200_000) -> dict:
+    """Original CSV 여러 개를 하나의 CSV로 합친다 (파일 단위로 이어 써서 메모리를 적게 쓴다).
+
+    추가 컬럼: row_id(전체 고유 번호), attack_group(폴더명), attack_type(파일명), source_file, label_v1.
+    파일마다 컬럼이 다르면 전체 컬럼의 합집합으로 맞추고 없는 값은 빈칸으로 둔다.
+    반환: 파일·그룹별 행 수와 컬럼 차이를 담은 정보 dict.
     """
+    csv_paths = sorted(Path(p) for p in csv_paths)
+    headers = {p: list(pd.read_csv(p, nrows=0).columns) for p in csv_paths}
+    columns: list[str] = []
+    for cols in headers.values():
+        columns += [c for c in cols if c not in columns and c not in META_ADDED]
+    out_cols = META_ADDED + columns
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    row_id, files, first = 0, [], True
+    for i, p in enumerate(csv_paths, 1):
+        n = 0
+        for chunk in pd.read_csv(p, chunksize=chunksize, low_memory=False):
+            chunk = chunk.reindex(columns=columns)
+            chunk.insert(0, "label_v1", to_label(p.parent.name) or "")
+            chunk.insert(0, "source_file", p.name)
+            chunk.insert(0, "attack_type", p.stem)
+            chunk.insert(0, "attack_group", p.parent.name)
+            chunk.insert(0, "row_id", np.arange(row_id, row_id + len(chunk), dtype=np.int64))
+            chunk[out_cols].to_csv(out_path, mode="w" if first else "a", header=first, index=False)
+            first = False
+            row_id += len(chunk)
+            n += len(chunk)
+        missing = [c for c in columns if c not in headers[p]]
+        files.append({"file": f"{p.parent.name}/{p.name}", "group": p.parent.name, "rows": n,
+                      "label_v1": to_label(p.parent.name) or "(제외)", "missing_columns": missing})
+        print(f"  [{i}/{len(csv_paths)}] {p.parent.name}/{p.name}: {n:,}행" + (f" (없는 컬럼 {len(missing)}개)" if missing else ""))
+    groups = (pd.DataFrame(files).groupby(["group", "label_v1"], as_index=False)
+              .agg(files=("file", "count"), rows=("rows", "sum")).to_dict("records"))
+    return {"total_rows": row_id, "n_files": len(csv_paths), "columns": out_cols,
+            "groups": groups, "files": files}
+
+
+def ensure_merged(raw_dir: str | Path, out_dir: str | Path, name: str = "ids_original_merged.csv",
+                  member_filter: str = "IDS_Dataset/Original", tmp_dir: str | Path = "/content",
+                  zip_path: str | Path | None = None) -> tuple[Path, bool, dict]:
+    """통합 CSV를 Drive에 한 번만 만들어 두고, 이후에는 그 파일을 바로 쓴다.
+
+    - 원본 zip(02 폴더)은 수정하지 않는다. 압축 해제·병합은 Colab 임시 공간에서 한다.
+    - 저장: <out_dir>/<name> 와 정보 파일 <name>.info.json (정보 파일이 있어야 완료로 본다).
+    반환: (통합 CSV 경로, 이번에 새로 만들었는지, 정보 dict)
+    """
+    import json
     import shutil
     from datetime import datetime
 
-    raw_dir = Path(raw_dir)
-    target = raw_dir / target_name
-    marker = target / EXTRACT_DONE_MARKER
-    if marker.exists():
-        return sorted(target.glob("*/*.csv")), False
+    out_dir = Path(out_dir)
+    merged, info_path = out_dir / name, out_dir / f"{name}.info.json"
+    if merged.exists() and info_path.exists():
+        return merged, False, json.loads(info_path.read_text(encoding="utf-8"))
 
+    raw_dir = Path(raw_dir)
     zip_path = Path(zip_path) if zip_path else find_raw_zip(raw_dir)
     tmp_dir = Path(tmp_dir)
     local_zip = tmp_dir / "raw.zip"
+    print("원본 zip을 Colab 임시 공간으로 복사:", zip_path.name)
     shutil.copy(zip_path, local_zip)
     csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
-    import time
+    print(f"Original CSV {len(csvs)}개를 하나로 합치는 중...")
+    local_merged = tmp_dir / name
+    info = build_merged_csv(csvs, local_merged)
+    info.update({"source_zip": zip_path.name, "member_filter": member_filter,
+                 "created_at": f"{datetime.now():%Y-%m-%d %H:%M}",
+                 "size_mb": round(local_merged.stat().st_size / 1e6, 1)})
+    print(f"Drive에 저장 중... ({info['size_mb']:,} MB)")
+    _copy_to_drive(local_merged, merged)
+    info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    return merged, True, info
 
-    for i, p in enumerate(csvs, 1):
-        dst = target / p.parent.name / p.name
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        # Drive(FUSE)는 방금 쓴 파일의 시각·권한 변경(copy2/copystat)을 지원하지 않으므로 내용만 복사한다.
-        for attempt in range(3):
-            try:
-                shutil.copyfile(p, dst)
-                break
-            except OSError:
-                if attempt == 2:
-                    raise
-                time.sleep(2)
-        print(f"  [{i}/{len(csvs)}] {p.parent.name}/{p.name}")
-    marker.write_text(
-        f"source_zip: {zip_path.name}\nmember_filter: {member_filter}\nfiles: {len(csvs)}\n"
-        f"extracted_at: {datetime.now():%Y-%m-%d %H:%M}\n", encoding="utf-8")
-    return sorted(target.glob("*/*.csv")), True
+
+def load_merged(path: str | Path, only_labeled: bool = True, chunksize: int = 500_000) -> pd.DataFrame:
+    """통합 CSV를 읽는다. only_labeled=True면 label-v1 대상(5개 클래스) 행만 남긴다."""
+    frames = []
+    for chunk in pd.read_csv(path, chunksize=chunksize, low_memory=False):
+        if only_labeled:
+            chunk = chunk[chunk["label_v1"].notna() & (chunk["label_v1"] != "")].copy()
+        f64 = chunk.select_dtypes(include="float64").columns
+        chunk[f64] = chunk[f64].astype("float32")
+        frames.append(chunk)
+    return pd.concat(frames, ignore_index=True)
 
 
 def find_raw_zip(raw_dir: str | Path, name_hint: str = "UIA-IOT-IDS") -> Path:
@@ -219,7 +280,7 @@ def suggest_group_column(df: pd.DataFrame, max_unique: int = 200) -> tuple[str |
     rows = []
     for c in df.columns:
         s = df[c]
-        if pd.api.types.is_numeric_dtype(s):
+        if c in ("row_id", "source_file", "label_v1", "label", "y") or pd.api.types.is_numeric_dtype(s):
             continue
         nun = s.nunique(dropna=True)
         if nun < 2 or nun > max_unique:
@@ -243,7 +304,7 @@ _META_PATTERNS = re.compile(
 
 def suggest_meta_columns(df: pd.DataFrame) -> list[str]:
     """이름으로 보아 식별자·주소·시각 정보인 컬럼(특성으로 쓰면 누수 위험)을 추천한다."""
-    skip = {"row_id", "source_file", "attack_group", "attack_type", "label", "y"}
+    skip = {"row_id", "source_file", "attack_group", "attack_type", "label_v1", "label", "y"}
     return [c for c in df.columns if c not in skip and _META_PATTERNS.search(str(c))]
 
 
@@ -289,4 +350,4 @@ def non_feature_columns() -> list[str]:
     for c in (config.LABEL_COLUMN, config.GROUP_COLUMN, config.SPLIT_GROUP_COLUMN):
         if c:
             cols.append(c)
-    return cols + ["row_id", "source_file", "attack_group", "attack_type", "label", "y"]
+    return cols + ["row_id", "source_file", "attack_group", "attack_type", "label_v1", "label", "y"]

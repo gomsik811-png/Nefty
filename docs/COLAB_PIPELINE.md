@@ -9,9 +9,10 @@
 ```text
 GitHub (Nefty)              Google Drive (04. 2조 작업 파일)        Colab (/content, 임시)
 ─────────────────           ──────────────────────────────         ─────────────────────
-src/nefty/  공용 모듈   ──▶  02. 원본 데이터 파일                ──▶ CSV 로드
-                                ├ …intr.zip (원본, 수정 금지)
-                                └ IDS_Dataset_Original/<그룹>/*.csv (첫 실행 때 1회 압축 해제)
+src/nefty/  공용 모듈   ──▶  02. 원본 데이터 파일                ──▶ 압축 해제·병합 (첫 실행 1회)
+                                └ …intr.zip (원본, 수정 금지)
+                             03. 데이터 전처리 소스 및 결과 파일   ──▶ 통합 CSV 로드
+                                ├ merged/ids_original_merged.csv (+ .info.json)
 notebooks/  학습 노트북      03. 데이터 전처리 소스 및 결과 파일        전처리 fit/transform
 requirements.txt                └ splits/ 공통 분할                  모델 학습·평가
                              05. 모델링 저장                      ──▶ 결과 묶음 저장
@@ -28,7 +29,7 @@ requirements.txt                └ splits/ 공통 분할                  모�
 
 ```text
 ① 준비      Drive 마운트 → GitHub 코드 가져오기(REF 고정) → 라이브러리 버전 기록
-② 데이터    Drive 압축 해제본(02/IDS_Dataset_Original) 로드. 없으면 원본 zip(zip 안의 zip)을 1회 풀어 저장
+② 데이터    Drive 통합 CSV(03/merged) 로드. 없으면 원본 zip(zip 안의 zip)을 풀어 Original CSV 75개를 하나로 합쳐 1회 저장
 ③ 라벨      label-v1 매핑 (Normal·DDoS·DoS·Reconnaissance·Mirai), 나머지 그룹 제외
 ④ 분할      Drive의 공통 분할(splits/split_v1) 로드. 없을 때만 데이터 담당이 생성
 ⑤ 전처리    전처리기를 train으로만 fit → train/valid/test에 transform
@@ -117,3 +118,17 @@ UIA-IOT-IDS dataset Comprehensive IoT network intr.zip        ← Drive 02 폴�
 ```
 
 출처: Mendeley 공개 파일 목록(zip 끝의 파일 목록만 조회), 데이터셋 V2.
+
+## 8. 통합 CSV (`03…/merged/ids_original_merged.csv`)
+
+| 컬럼 | 내용 |
+| --- | --- |
+| `row_id` | 전체 행 고유 번호 (공통 분할의 기준 키) |
+| `attack_group` | CSV 폴더명 (Benign, DDoS, DoS, Recon, Mirai, Backdoor …) |
+| `attack_type` | CSV 파일명 (DDoS_ICMP_Flood …) |
+| `source_file` | 원본 파일명 |
+| `label_v1` | Normal·DDoS·DoS·Reconnaissance·Mirai, 제외 그룹은 빈칸 |
+| 나머지 | 원본 Flow 통계 컬럼 그대로 (파일마다 다르면 합집합, 없는 값은 빈칸) |
+
+- `ids_original_merged.csv.info.json`: 그룹·파일별 행 수, 파일별 누락 컬럼, 생성 시각.
+- 학습 시 `label_v1`이 있는 행만 읽고, 모델 입력에서는 위 5개 추가 컬럼과 메타 컬럼을 뺀다.
