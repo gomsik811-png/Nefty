@@ -9,7 +9,7 @@
 ```text
 GitHub (Nefty)              Google Drive (04. 2조 작업 파일)        Colab (/content, 임시)
 ─────────────────           ──────────────────────────────         ─────────────────────
-src/nefty/  공용 모듈   ──▶  02. 원본 데이터 파일                ──▶ 압축 해제·병합 (첫 실행 1회)
+src/ 공용 스크립트 2개 ──▶  02. 원본 데이터 파일                ──▶ 압축 해제·병합 (첫 실행 1회)
                                 └ …intr.zip (원본, 수정 금지)
                              03. 데이터 전처리 소스 및 결과 파일   ──▶ 통합 CSV 로드
                                 ├ merged/ids_original_merged.csv (+ _info.json)
@@ -21,7 +21,7 @@ requirements.txt                └ splits/ 공통 분할                  모�
 
 | 위치 | 저장 대상 | 저장하지 않는 것 |
 | --- | --- | --- |
-| GitHub | `.py` 모듈, 노트북(출력 제거), 문서, 작은 결과 요약 | 원본 CSV·zip, 가공 데이터, 모델 파일, 토큰 |
+| GitHub | 공용 스크립트(`dataset.py`, `results.py`), 노트북(출력 제거), 문서, 작은 결과 요약 | 원본 CSV·zip, 가공 데이터, 모델 파일, 토큰 |
 | Drive | 원본 zip, 공통 분할, 모델 묶음, 지표·실행 기록 | 코드 원본(코드의 정본은 GitHub) |
 | Colab `/content` | 압축 해제한 CSV, 내려받은 코드 사본 | 영구 보관이 필요한 모든 것 (런타임 종료 시 삭제) |
 
@@ -40,17 +40,8 @@ requirements.txt                └ splits/ 공통 분할                  모�
 
 ### ① 코드 가져오기
 
-README §5의 단일 파일 다운로드 대신 **저장소를 통째로 clone**한다. 모듈이 여러 개라서 파일마다 URL을 관리하기 어렵기 때문이다.
-
-```python
-REF = "develop"          # 개인 실험: feature/이름-작업명 / 최종 비교: 합의한 커밋 SHA
-!rm -rf /content/Nefty && git clone -q https://github.com/gomsik811-png/Nefty.git /content/Nefty
-!git -C /content/Nefty checkout -q {REF}
-import sys; sys.path.insert(0, "/content/Nefty/src")
-COMMIT = !git -C /content/Nefty rev-parse HEAD
-```
-
-코드를 바꾸면 런타임을 재시작하고 준비 셀부터 다시 실행한다 (import한 모듈은 자동으로 갱신되지 않음).
+저장소를 clone하고 `src/`를 경로에 추가한 뒤 `import dataset, results` 한다. 노트북 1번 셀이 이 일을 한다.
+코드를 바꾼 뒤에는 1번 셀부터 다시 실행한다 (셀이 이전 import를 지운다).
 
 ### ② Drive 경로
 
@@ -58,43 +49,40 @@ COMMIT = !git -C /content/Nefty rev-parse HEAD
 - 경로는 노트북 맨 위 `DRIVE_ROOT` 한 곳에서만 지정한다.
 - ⚠️ `04. 데이터 분석/머신런닝/딥런닝` 폴더 이름에 `/`가 들어 있어 Colab 경로로 다루기 어렵다. 코드에서 이 폴더는 사용하지 않는다. 쓰려면 폴더 이름 변경을 권장한다.
 
-## 3. 공용 모듈 (`src/nefty/`)
+## 3. 공용 스크립트 (`src/`)
 
-| 모듈 | 역할 | 담당 |
+| 파일 | 하는 일 | 주요 함수 |
 | --- | --- | --- |
-| `config.py` | 클래스 순서, label-v1, 시드, Drive 하위 경로 | 기획·모델 |
-| `data.py` | 원본 zip 해제, CSV 로드, 메타/특성 컬럼 분리, 라벨 매핑 | 데이터 |
-| `split.py` | 공통 분할 생성·저장·로드 (행 ID 기준) | 데이터 |
-| `preprocess.py` | 전처리기 기본 클래스(sklearn 호환) + 명세(manifest) 출력 | 전처리 작성자 |
-| `preprocessors/` | 담당자별 전처리기 (`baseline.py` 예시) | 각자 |
-| `evaluate.py` | Macro F1, 공격별 Recall, 정상 FPR, 추론시간 | 모델 |
-| `artifacts.py` | 실행 결과 묶음 저장·로드, `predict(raw_records)` | 모델·서비스 |
+| `dataset.py` | ① 설정 ② 원본 zip → 통합 CSV ③ 라벨·메타/누수 컬럼 제외 ④ 공통 분할 ⑤ 전처리 ⑥ 묶음 | `load_dataset(preprocess="raw")` → `ds.X_train, ds.y_train, ds.X_valid …` / `transform(raw, prep)` |
+| `results.py` | 학습 시간 기록, 평가 지표, 모델 출력(IO_SCHEMA ②), 저장, 보고서, 팀 비교 | `fit`, `evaluate`, `save_run`, `predict_output`, `load_run`, `compare_runs` |
 
-규칙 (README §6 유지):
-- import만으로 데이터 로딩·학습이 실행되지 않는다.
-- 경로는 인자로 받는다. 개인 경로를 코드에 넣지 않는다.
-- 결측 대체·스케일링·특성 선택은 **train에서만 fit**한다.
-- 전처리기는 sklearn `Pipeline`에 들어가는 형태로 만든다 → 모델과 한 파일로 저장되어 서비스는 원본 레코드만 넣으면 된다 (IO_SCHEMA ②-1).
+노트북은 4셀이다: ① 준비 ② `ds = dataset.load_dataset(...)` ③ 모델 학습·valid 평가 ④ 저장·보고서·비교.
+각자 바꾸는 곳은 ③의 모델 줄과 ②의 `preprocess=` 이름뿐이다.
 
-## 4. 담당자별 전처리 추가 방법
+규칙:
+- import만으로 데이터 로딩·학습이 실행되지 않는다. 경로는 `drive_root`로 받고 기본은 자동 탐색.
+- 전처리 상태(사용 특성, 대체값 등)는 **train에서만** 계산한다.
+- 전처리 상태는 JSON(`preprocess.json`)으로 모델과 함께 저장한다. 서비스는 `dataset.transform(원본, prep)` 후 `model.predict_proba`를 호출한다.
+- 평가 지표·출력 형식·보고서는 `results.py`만 쓴다 (팀원 간 비교 기준 통일).
 
-1. 본인 `feature` 브랜치에서 `src/nefty/preprocessors/<이름>_<설명>.py` 생성
-2. `NeftyPreprocessor`를 상속해 `fit`/`transform` 구현, `PREPROCESS_ID` 지정
-3. `preprocessors/__init__.py`의 `REGISTRY`에 등록
-4. 노트북에서 `PREPROCESS_ID`만 바꿔 실행 → 명세는 `manifest()`가 자동 생성
+## 4. 전처리 추가 방법
+
+1. `dataset.py` ⑤ 구역에 `def fit_<이름>(X_train, **옵션) -> dict` 작성. 반환 dict에는 `features`(사용 컬럼)와 필요한 키(`fill`, `log1p` …)를 넣는다.
+2. 같은 구역의 `PREPROCESSORS`에 `"<이름>": fit_<이름>` 등록.
+3. 새로운 종류의 변환이 필요하면 `transform()`에 그 키를 처리하는 줄을 추가한다.
+4. 노트북 ②에서 `preprocess="<이름>"`으로 실행.
 
 ## 5. 실행 결과 저장 (`05. 모델링 저장/runs/<run_id>/`)
 
-`run_id = <YYYYMMDD-HHMM>_<이름>_<모델>_<preprocess_id>`
+`run_id = <YYYYMMDD-HHMM>_<이름>_<모델>_<preprocess>`
 
 | 파일 | 내용 |
 | --- | --- |
-| `model.joblib` | 전처리기 + 모델 Pipeline (서비스 교체 단위) |
-| `manifest.json` | 전처리 명세: 사용 특성·제외 컬럼·변환 (IO_SCHEMA ②-1) |
-| `metrics.json` | valid(및 최종 시 test) 지표, 혼동행렬 |
-| `run_info.json` | 커밋 SHA, REF, 분할 버전, 시드, 라이브러리 버전, 하이퍼파라미터, 실행 시각 |
-
-결과 비교는 각 `metrics.json`을 모아 표로 만든다. GitHub에는 요약표만 올린다.
+| `model.joblib` | 학습된 모델 (전처리된 입력을 받음) |
+| `preprocess.json` | 전처리 상태: 사용 특성·제외 컬럼·대체값 등 (`transform`에 그대로 넘김, IO_SCHEMA ②-1) |
+| `metrics.json` | valid(및 최종 시 test) 지표, 혼동행렬, 추론 시간 |
+| `run_info.json` | 커밋, 브랜치, 분할 버전, 시드, 라이브러리 버전, 모델 파라미터, 처리 과정 |
+| `report.md` | 위 json으로 자동 생성한 보고서 |
 
 ## 6. 미확정 (TBD)
 
