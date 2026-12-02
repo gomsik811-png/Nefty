@@ -12,7 +12,7 @@ GitHub (Nefty)              Google Drive (04. 2조 작업 파일)        Colab (
 src/nefty/  공용 모듈   ──▶  02. 원본 데이터 파일                ──▶ 압축 해제·병합 (첫 실행 1회)
                                 └ …intr.zip (원본, 수정 금지)
                              03. 데이터 전처리 소스 및 결과 파일   ──▶ 통합 CSV 로드
-                                ├ merged/ids_original_merged.csv (+ .info.json)
+                                ├ merged/ids_original_merged.csv (+ _info.json)
 notebooks/  학습 노트북      03. 데이터 전처리 소스 및 결과 파일        전처리 fit/transform
 requirements.txt                └ splits/ 공통 분할                  모델 학습·평가
                              05. 모델링 저장                      ──▶ 결과 묶음 저장
@@ -130,5 +130,5 @@ UIA-IOT-IDS dataset Comprehensive IoT network intr.zip        ← Drive 02 폴�
 | `label_v1` | Normal·DDoS·DoS·Reconnaissance·Mirai, 제외 그룹은 빈칸 |
 | 나머지 | 원본 Flow 통계 컬럼 그대로 (파일마다 다르면 합집합, 없는 값은 빈칸) |
 
-- `ids_original_merged.csv.info.json`: 그룹·파일별 행 수, 파일별 누락 컬럼, 생성 시각.
+- `ids_original_merged_info.json`: 그룹·파일별 행 수, 파일별 누락 컬럼, 생성 시각.
 - 학습 시 `label_v1`이 있는 행만 읽고, 모델 입력에서는 위 5개 추가 컬럼과 메타 컬럼을 뺀다.

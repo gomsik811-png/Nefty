@@ -89,15 +89,15 @@ def _copy_to_drive(src: Path, dst: Path, retries: int = 3) -> None:
     import shutil
     import time
 
-    dst.parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(retries):
         try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
             return
         except OSError:
             if attempt == retries - 1:
                 raise
-            time.sleep(2)
+            time.sleep(5)
 
 
 def build_merged_csv(csv_paths: list[Path], out_path: str | Path, chunksize: int = 200_000) -> dict:
@@ -146,7 +146,9 @@ def ensure_merged(raw_dir: str | Path, out_dir: str | Path, name: str = "ids_ori
     """통합 CSV를 Drive에 한 번만 만들어 두고, 이후에는 그 파일을 바로 쓴다.
 
     - 원본 zip(02 폴더)은 수정하지 않는다. 압축 해제·병합은 Colab 임시 공간에서 한다.
-    - 저장: <out_dir>/<name> 와 정보 파일 <name>.info.json (정보 파일이 있어야 완료로 본다).
+    - 저장: <out_dir>/<name> 와 정보 파일 <stem>_info.json (정보 파일이 있어야 완료로 본다).
+    - Drive 쓰기는 모두 Colab 임시 공간에 먼저 만든 뒤 복사한다(Drive FUSE에 직접 쓰면 실패할 때가 있음).
+    - 같은 세션에서 다시 실행하면 임시 공간에 남은 통합 CSV를 재사용해 Drive 저장만 다시 한다.
     반환: (통합 CSV 경로, 이번에 새로 만들었는지, 정보 dict)
     """
     import json
@@ -154,26 +156,33 @@ def ensure_merged(raw_dir: str | Path, out_dir: str | Path, name: str = "ids_ori
     from datetime import datetime
 
     out_dir = Path(out_dir)
-    merged, info_path = out_dir / name, out_dir / f"{name}.info.json"
+    info_name = f"{Path(name).stem}_info.json"
+    merged, info_path = out_dir / name, out_dir / info_name
     if merged.exists() and info_path.exists():
         return merged, False, json.loads(info_path.read_text(encoding="utf-8"))
 
-    raw_dir = Path(raw_dir)
-    zip_path = Path(zip_path) if zip_path else find_raw_zip(raw_dir)
     tmp_dir = Path(tmp_dir)
-    local_zip = tmp_dir / "raw.zip"
-    print("원본 zip을 Colab 임시 공간으로 복사:", zip_path.name)
-    shutil.copy(zip_path, local_zip)
-    csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
-    print(f"Original CSV {len(csvs)}개를 하나로 합치는 중...")
-    local_merged = tmp_dir / name
-    info = build_merged_csv(csvs, local_merged)
-    info.update({"source_zip": zip_path.name, "member_filter": member_filter,
-                 "created_at": f"{datetime.now():%Y-%m-%d %H:%M}",
-                 "size_mb": round(local_merged.stat().st_size / 1e6, 1)})
+    local_merged, local_info = tmp_dir / name, tmp_dir / info_name
+    if local_merged.exists() and local_info.exists():
+        print("이 세션에서 만든 통합 CSV를 재사용합니다:", local_merged)
+        info = json.loads(local_info.read_text(encoding="utf-8"))
+    else:
+        raw_dir = Path(raw_dir)
+        zip_path = Path(zip_path) if zip_path else find_raw_zip(raw_dir)
+        local_zip = tmp_dir / "raw.zip"
+        print("원본 zip을 Colab 임시 공간으로 복사:", zip_path.name)
+        shutil.copy(zip_path, local_zip)
+        csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
+        print(f"Original CSV {len(csvs)}개를 하나로 합치는 중...")
+        info = build_merged_csv(csvs, local_merged)
+        info.update({"source_zip": zip_path.name, "member_filter": member_filter,
+                     "created_at": f"{datetime.now():%Y-%m-%d %H:%M}",
+                     "size_mb": round(local_merged.stat().st_size / 1e6, 1)})
+        local_info.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+
     print(f"Drive에 저장 중... ({info['size_mb']:,} MB)")
     _copy_to_drive(local_merged, merged)
-    info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    _copy_to_drive(local_info, info_path)   # 정보 파일은 마지막에: 이게 있어야 '완료'
     return merged, True, info
 
 
