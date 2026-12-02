@@ -177,5 +177,64 @@ class CompareScriptTest(unittest.TestCase):
             self.assertIn("놓친 건수 변화", (out / "report.md").read_text(encoding="utf-8"))
 
 
+class VerifyStatsTest(unittest.TestCase):
+    """표준 라이브러리만 쓰는 재검증 통계 (로컬에서도 실행)."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "experiments"))
+        import verify_stats
+
+        self.vs = verify_stats
+
+    def test_mcnemar_exact_known_values(self):
+        p = self.vs.mcnemar_exact_p
+        self.assertEqual(p(0, 0), 1.0)
+        self.assertEqual(p(5, 5), 1.0)
+        self.assertAlmostEqual(p(10, 0), 2 * 0.5 ** 10)         # 0.001953125
+        self.assertAlmostEqual(p(0, 10), p(10, 0))
+        self.assertAlmostEqual(p(8, 2), 2 * (1 + 10 + 45) / 1024)  # 0.109375
+        self.assertLess(p(491, 0), 1e-100)                        # 큰 n에서도 넘치지 않음
+        self.assertGreater(p(1000, 950), 0.05)
+        with self.assertRaises(ValueError):
+            p(-1, 2)
+
+    def test_summarize_deltas(self):
+        s = self.vs.summarize_deltas([-10, -20, 5])
+        self.assertEqual((s["improved"], s["worse"], s["min"], s["max"]), (2, 1, -20, 5))
+        self.assertAlmostEqual(s["mean"], -25 / 3)
+        self.assertIsNone(self.vs.summarize_deltas([3])["sd"])
+        self.assertEqual(self.vs.summarize_deltas([]), {"n": 0})
+
+
+@unittest.skipUnless(HAS_SK, "pandas·scikit-learn 없음 (Colab에서 실행)")
+class VerifyScriptTest(unittest.TestCase):
+    def test_end_to_end_on_synthetic_files(self):
+        sys.path.insert(0, str(ROOT / "tests"))
+        sys.path.insert(0, str(ROOT / "experiments"))
+        import verify_direction as vd
+        from synthetic import write_files
+
+        with tempfile.TemporaryDirectory() as d:
+            merged, split = write_files(Path(d), n_per_class=60)
+            models = ["dt", "lgbm"] if HAS_LGBM else ["dt"]
+            code = vd.main(["--merged", str(merged), "--split", str(split), "--out", d,
+                            "--models", ",".join(models), "--repeats", "2", "--frac", "0.5", "--latency-n", "10"])
+            self.assertEqual(code, 0)
+            out = next(Path(d).glob("*_명현_verify_direction"))
+            res = json.loads((out / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(res["full_train"]), set(models))
+            for m in models:
+                f = res["full_train"][m]
+                self.assertEqual(set(f["mcnemar"]), {"all", "attacks", "normal"})
+                self.assertEqual(set(f["derived_importance"]["features"]), set(DIRECTION_FEATURES))
+                self.assertEqual(len(res["resample"][m]["rows"]), 2)
+                self.assertIn("derive_record_pure_python", f["latency"])
+            # 재표본은 train에서만 뽑는다
+            self.assertLessEqual(res["resample"][models[0]]["rows"][0]["n_train"], res["info"]["n_train"])
+            report = (out / "report.md").read_text(encoding="utf-8")
+            for title in ("재실행 일치", "McNemar", "정상 오탐 분해", "파생 특성 중요도", "재표본 반복", "Flow 1건 시간"):
+                self.assertIn(title, report)
+
+
 if __name__ == "__main__":
     unittest.main()
