@@ -28,8 +28,23 @@ def extract_original(zip_path: str | Path, dest: str | Path = "/content/data",
                     z.extract(name, dest)
                 out.append(target)
     if not out:
-        raise FileNotFoundError(f"'{member_filter}' 아래 CSV가 zip에 없습니다: {zip_path}")
+        tops = sorted({n.split("/")[0] + ("/" + n.split("/")[1] if n.count("/") > 1 else "") for n in z.namelist()})
+        raise FileNotFoundError(
+            f"zip 안에 '{member_filter}' 경로의 CSV가 없습니다: {zip_path}\n"
+            f"zip 상위 경로: {tops[:30]}\n→ 위 목록에서 Original CSV 경로를 찾아 member_filter로 넘기세요.")
     return sorted(out)
+
+
+def find_raw_zip(raw_dir: str | Path, name_hint: str = "UIA-IOT-IDS") -> Path:
+    """원본 폴더에서 데이터셋 zip을 찾는다 (파일명이 조금 달라도 찾도록)."""
+    raw_dir = Path(raw_dir)
+    if not raw_dir.is_dir():
+        raise FileNotFoundError(f"원본 폴더가 없습니다: {raw_dir}")
+    zips = sorted(p for p in raw_dir.glob("*.zip") if name_hint.lower() in p.name.lower()) or sorted(raw_dir.glob("*.zip"))
+    if not zips:
+        listing = [p.name for p in raw_dir.iterdir()][:30]
+        raise FileNotFoundError(f"{raw_dir} 에 zip이 없습니다. 폴더 내용: {listing}")
+    return zips[0]
 
 
 def load_csvs(paths: list[Path], usecols=None) -> pd.DataFrame:
