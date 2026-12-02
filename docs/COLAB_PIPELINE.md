@@ -9,7 +9,9 @@
 ```text
 GitHub (Nefty)              Google Drive (04. 2조 작업 파일)        Colab (/content, 임시)
 ─────────────────           ──────────────────────────────         ─────────────────────
-src/nefty/  공용 모듈   ──▶  02. 원본 데이터 파일  (zip, 읽기 전용) ──▶ 압축 해제·로드
+src/nefty/  공용 모듈   ──▶  02. 원본 데이터 파일                ──▶ CSV 로드
+                                ├ …intr.zip (원본, 수정 금지)
+                                └ IDS_Dataset_Original/<그룹>/*.csv (첫 실행 때 1회 압축 해제)
 notebooks/  학습 노트북      03. 데이터 전처리 소스 및 결과 파일        전처리 fit/transform
 requirements.txt                └ splits/ 공통 분할                  모델 학습·평가
                              05. 모델링 저장                      ──▶ 결과 묶음 저장
@@ -26,7 +28,7 @@ requirements.txt                └ splits/ 공통 분할                  모�
 
 ```text
 ① 준비      Drive 마운트 → GitHub 코드 가져오기(REF 고정) → 라이브러리 버전 기록
-② 데이터    Drive 원본 zip → /content 복사·압축 해제 → IDS_Dataset/Original CSV 로드
+② 데이터    Drive 압축 해제본(02/IDS_Dataset_Original) 로드. 없으면 원본 zip(zip 안의 zip)을 1회 풀어 저장
 ③ 라벨      label-v1 매핑 (Normal·DDoS·DoS·Reconnaissance·Mirai), 나머지 그룹 제외
 ④ 분할      Drive의 공통 분할(splits/split_v1) 로드. 없을 때만 데이터 담당이 생성
 ⑤ 전처리    전처리기를 train으로만 fit → train/valid/test에 transform
@@ -97,8 +99,21 @@ COMMIT = !git -C /content/Nefty rev-parse HEAD
 
 | 항목 | 상태 | 확정 시점 |
 | --- | --- | --- |
-| 원본 CSV의 라벨·공격 그룹·메타 컬럼명 | `config.py`에 `TBD` 자리만 있음 | 데이터 확보 후 (D3) |
-| 공격 그룹 원본 문자열 → label-v1 매핑 | 그룹 이름 기준 초안 | 데이터 확보 후 (D3) |
+| 공격 그룹 | **확정**: CSV 폴더명 `Original/<그룹>/` → `attack_group` 컬럼 (Benign·DDoS·DoS·Recon·Mirai 사용) | 2026-12-02 zip 구조 확인 |
+| 메타·누수 컬럼 | 노트북이 이름 규칙·클래스 1:1 대응으로 자동 탐지, 실행 시 확인 | 첫 실행 |
 | 분할 기준 (세션/시간 정보 유무) | 기본은 층화 무작위, 세션 정보 있으면 그룹 분할 | 데이터 확보 후 (D3) |
 | 학습 데이터 규모 | 전처리 결과에 따라 결정 | 전처리 후 |
 | Drive 바로가기 경로 이름 | `DRIVE_ROOT` 변수 | 각자 |
+
+## 7. 원본 zip 구조 (2026-12-02 확인)
+
+```text
+UIA-IOT-IDS dataset Comprehensive IoT network intr.zip        ← Drive 02 폴더의 원본
+└─ UIA-IOT-IDS dataset Comprehensive IoT network intr/
+   └─ UIA_IOT_IDS_Plus_Training_Scripts.zip                  ← zip 안의 zip
+      └─ UIA_IOT_IDS_Plus_Training_Scripts/UIA_IOT_IDS/dataset/IDS_Dataset/
+         ├─ Balanced/<그룹>/*.csv
+         └─ Original/<그룹>/*.csv   ← 사용 (Benign 17 · DDoS 10 · DoS 7 · Recon 8 · Mirai 4개)
+```
+
+출처: Mendeley 공개 파일 목록(zip 끝의 파일 목록만 조회), 데이터셋 V2.

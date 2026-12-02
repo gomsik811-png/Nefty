@@ -81,6 +81,42 @@ def extract_original(zip_path: str | Path, dest: str | Path = "/content/data",
     return sorted(out)
 
 
+EXTRACT_DONE_MARKER = "_EXTRACT_DONE.txt"
+
+
+def ensure_extracted(raw_dir: str | Path, target_name: str = "IDS_Dataset_Original",
+                     member_filter: str = "IDS_Dataset/Original", tmp_dir: str | Path = "/content",
+                     zip_path: str | Path | None = None) -> tuple[list[Path], bool]:
+    """Original CSV를 Drive에 한 번만 압축 해제해 두고, 이후에는 그 폴더를 바로 읽는다.
+
+    저장 위치: <raw_dir>/<target_name>/<공격그룹>/<파일>.csv  (원본 zip은 그대로 둔다)
+    완료 표시 파일(_EXTRACT_DONE.txt)이 있으면 압축 해제를 건너뛴다.
+    반환: (CSV 경로 목록, 이번에 새로 풀었는지 여부)
+    """
+    import shutil
+    from datetime import datetime
+
+    raw_dir = Path(raw_dir)
+    target = raw_dir / target_name
+    marker = target / EXTRACT_DONE_MARKER
+    if marker.exists():
+        return sorted(target.glob("*/*.csv")), False
+
+    zip_path = Path(zip_path) if zip_path else find_raw_zip(raw_dir)
+    tmp_dir = Path(tmp_dir)
+    local_zip = tmp_dir / "raw.zip"
+    shutil.copy(zip_path, local_zip)
+    csvs = extract_original(local_zip, dest=tmp_dir / "data", member_filter=member_filter)
+    for p in csvs:
+        dst = target / p.parent.name / p.name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dst)
+    marker.write_text(
+        f"source_zip: {zip_path.name}\nmember_filter: {member_filter}\nfiles: {len(csvs)}\n"
+        f"extracted_at: {datetime.now():%Y-%m-%d %H:%M}\n", encoding="utf-8")
+    return sorted(target.glob("*/*.csv")), True
+
+
 def find_raw_zip(raw_dir: str | Path, name_hint: str = "UIA-IOT-IDS") -> Path:
     """원본 폴더에서 데이터셋 zip을 찾는다 (파일명이 조금 달라도 찾도록)."""
     raw_dir = Path(raw_dir)
