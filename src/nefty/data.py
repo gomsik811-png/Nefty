@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import zipfile
 from pathlib import Path
 
@@ -69,21 +70,95 @@ def map_labels(df: pd.DataFrame, group_column: str | None = None) -> pd.DataFram
     col = group_column or config.GROUP_COLUMN
     if col is None:
         raise ValueError("config.GROUP_COLUMN이 TBD입니다. 실제 그룹 컬럼명을 지정하세요.")
-    key = df[col].astype(str).str.strip().str.lower()
-    label = key.map(config.GROUP_TO_LABEL)
+    label = _map_series(df[col])
     kept = df.loc[label.notna()].copy()
     kept["label"] = label[label.notna()].values
     kept["y"] = kept["label"].map(config.CLASS_TO_ID).astype("int8")
     return kept
 
 
+# 접두어 규칙: 정확히 일치하는 키가 없을 때 값의 앞부분으로 판단한다. 'ddos'를 'dos'보다 먼저 본다.
+_PREFIX_RULES = [("ddos", "DDoS"), ("dos", "DoS"), ("recon", "Reconnaissance"), ("mirai", "Mirai"),
+                 ("normal", "Normal"), ("benign", "Normal")]
+
+
+def to_label(value) -> str | None:
+    """원본 값 하나 → label-v1 (매핑 안 되면 None)."""
+    key = str(value).strip().lower()
+    if key in config.GROUP_TO_LABEL:
+        return config.GROUP_TO_LABEL[key]
+    norm = key.replace(" ", "").replace("-", "").replace("_", "")
+    for prefix, label in _PREFIX_RULES:
+        if norm.startswith(prefix):
+            return label
+    return None
+
+
+def _map_series(s: pd.Series) -> pd.Series:
+    uniques = s.astype(str).unique()
+    table = {u: to_label(u) for u in uniques}
+    return s.astype(str).map(table)
+
+
 def label_report(df: pd.DataFrame, group_column: str | None = None) -> pd.DataFrame:
     """원본 그룹별 건수와 매핑 결과(포함/제외)를 표로 돌려준다. 매핑 확인용."""
     col = group_column or config.GROUP_COLUMN
     counts = df[col].astype(str).value_counts().rename("count").to_frame()
-    counts["label_v1"] = counts.index.str.strip().str.lower().map(config.GROUP_TO_LABEL)
-    counts["label_v1"] = counts["label_v1"].fillna("(제외)")
+    counts["label_v1"] = [to_label(v) or "(제외)" for v in counts.index]
     return counts
+
+
+def suggest_group_column(df: pd.DataFrame, max_unique: int = 200) -> tuple[str | None, pd.DataFrame]:
+    """라벨 매핑이 가장 잘 되는 문자열 컬럼을 추천한다.
+
+    매핑되는 행 비율이 가장 높은 컬럼, 같으면 고유값이 적은(상위 그룹일 가능성이 큰) 컬럼.
+    반환: (추천 컬럼명 또는 None, 후보 비교표)
+    """
+    rows = []
+    for c in df.columns:
+        s = df[c]
+        if pd.api.types.is_numeric_dtype(s):
+            continue
+        nun = s.nunique(dropna=True)
+        if nun < 2 or nun > max_unique:
+            continue
+        mapped = _map_series(s)
+        rows.append({"column": c, "n_unique": int(nun), "mapped_ratio": float(mapped.notna().mean()),
+                     "n_classes": int(mapped.nunique())})
+    table = pd.DataFrame(rows, columns=["column", "n_unique", "mapped_ratio", "n_classes"])
+    if table.empty or table["mapped_ratio"].max() == 0:
+        return None, table
+    table = table.sort_values(["n_classes", "mapped_ratio", "n_unique"], ascending=[False, False, True])
+    return table.iloc[0]["column"], table.reset_index(drop=True)
+
+
+_META_PATTERNS = re.compile(
+    r"(^|_)(ip|mac|port)$|^(src|dst)_(ip|mac|port)|first_seen|last_seen|timestamp|datetime|(^|_)time$|"
+    r"(^|_)date$|(^|_)id$|flow_?id|session|unnamed|^index$",
+    re.IGNORECASE,
+)
+
+
+def suggest_meta_columns(df: pd.DataFrame) -> list[str]:
+    """이름으로 보아 식별자·주소·시각 정보인 컬럼(특성으로 쓰면 누수 위험)을 추천한다."""
+    skip = {"row_id", "source_file", "label", "y"}
+    return [c for c in df.columns if c not in skip and _META_PATTERNS.search(str(c))]
+
+
+def find_leak_columns(df: pd.DataFrame, exclude=(), max_unique: int = 100) -> list[str]:
+    """값 하나가 클래스 하나에만 대응하는 숫자 컬럼(라벨을 숫자로 담은 컬럼 등)을 찾는다.
+
+    map_labels 이후(`y` 컬럼 존재)에 호출한다.
+    """
+    out = []
+    for c in df.columns:
+        if c in set(exclude) | {"row_id", "y"} or not pd.api.types.is_numeric_dtype(df[c]):
+            continue
+        nun = df[c].nunique(dropna=True)
+        if 2 <= nun <= max_unique and df.groupby(c, observed=True)["y"].nunique().max() == 1 \
+                and df["y"].nunique() > 1:
+            out.append(c)
+    return out
 
 
 def column_overview(df: pd.DataFrame, max_unique: int = 100) -> pd.DataFrame:
