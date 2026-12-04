@@ -22,6 +22,10 @@ LABEL_NAMES = {
 }
 CLASS_NAMES = tuple(LABEL_NAMES.values())
 SCORE_COLUMNS = [f"{name} 점수" for name in CLASS_NAMES]
+INFERENCE_TIME_COLUMN = "추론 ms"
+INFERENCE_TIME_KIND_COLUMN = "추론 시간 구분"
+SINGLE_FLOW_TIMING = "단건 실측"
+BATCH_AVERAGE_TIMING = "배치 건당 평균"
 TRUTH_COLUMNS = ("label_v1", "class_label", "true_category", "true_label")
 TRUTH_NAMES = {name.casefold(): label for name, label in LABEL_NAMES.items()}
 TRUTH_NAMES.update({"benign": "정상", "recon": "정찰·스캔"})
@@ -36,20 +40,35 @@ class FlowModel:
     run: dict
 
     @classmethod
-    def load(cls, directory: Path):
-        preprocess = json.loads((directory / "preprocess.json").read_text(encoding="utf-8"))
+    def load(cls, directory: Path, *, expected_run_id: str | None = None):
         run = json.loads((directory / "run_info.json").read_text(encoding="utf-8"))
+        if not isinstance(run, dict):
+            raise ValueError("모델 실행 정보의 형식을 확인해 주세요.")
+        if expected_run_id is not None and run.get("run_id") != expected_run_id:
+            found = run.get("run_id") or "기록 없음"
+            raise ValueError(f"필요한 학습 결과는 {expected_run_id}이에요. 현재 학습 결과: {found}")
+
+        preprocess = json.loads((directory / "preprocess.json").read_text(encoding="utf-8"))
+        if not isinstance(preprocess, dict):
+            raise ValueError("모델 전처리 명세의 형식을 확인해 주세요.")
+        features = preprocess.get("features")
+        if (
+            run.get("split_version") != "split_v2"
+            or preprocess.get("preprocess_id") != "raw"
+            or preprocess.get("classes") != list(LABEL_NAMES)
+            or not isinstance(features, list)
+            or len(features) != 69
+            or not all(isinstance(feature, str) for feature in features)
+            or len(set(features)) != len(features)
+            or set(features).intersection(META_COLUMNS)
+        ):
+            raise ValueError("모델 실행 정보 또는 전처리 명세가 split_v2 · raw · 69개 특성 조건과 일치하지 않아요.")
+
         estimator = joblib.load(directory / "model.joblib")
-        features = preprocess["features"]
         if (
             not isinstance(estimator, LGBMClassifier)
-            or run["split_version"] != "split_v2"
-            or preprocess["preprocess_id"] != "raw"
-            or preprocess["classes"] != list(LABEL_NAMES)
             or estimator.classes_.tolist() != list(range(len(LABEL_NAMES)))
-            or len(features) != 69
             or estimator.feature_name_ != features
-            or set(features).intersection(META_COLUMNS)
         ):
             raise ValueError("모델 파일과 전처리 명세의 클래스 또는 입력 컬럼이 일치하지 않아요.")
         return cls(estimator, preprocess, run)
@@ -59,14 +78,17 @@ class FlowModel:
         return self.preprocess["features"]
 
     def predict(self, batch: pd.DataFrame, *, inference_ms: list[float] | None = None) -> pd.DataFrame:
+        """Predict a batch and optionally record full call time in milliseconds.
+
+        Each accumulated value measures one successful call. For more than one
+        Flow, each history entry displays the same amortized time, with its basis.
+        """
+        started = perf_counter()
         batch = batch.reset_index(drop=True)
         model_input = transform(batch, self.preprocess)
-        started = perf_counter()
         probabilities = self.estimator.predict_proba(
             model_input, validate_features=True, num_threads=2
         )
-        if inference_ms is not None:
-            inference_ms.append((perf_counter() - started) * 1000)
         scores = pd.DataFrame(probabilities, columns=CLASS_NAMES)
         metadata = [name for name in ENDPOINT_LABELS if name in batch]
         result = batch.loc[:, ["replay_order", "timestamp", "Duration", "Number", "실제 유형", *metadata]].copy()
@@ -76,7 +98,15 @@ class FlowModel:
         result["분석 방식"] = "LightGBM 실제 추론"
         result["예측 유형"] = scores.idxmax(axis=1)
         result["공격 점수"] = 1 - scores["정상"]
-        return result.join(scores.set_axis(SCORE_COLUMNS, axis=1))
+        result = result.join(scores.set_axis(SCORE_COLUMNS, axis=1))
+        if inference_ms is not None:
+            elapsed = (perf_counter() - started) * 1000
+            result[INFERENCE_TIME_COLUMN] = elapsed / len(result)
+            result[INFERENCE_TIME_KIND_COLUMN] = (
+                SINGLE_FLOW_TIMING if len(result) == 1 else BATCH_AVERAGE_TIMING
+            )
+            inference_ms.append(elapsed)
+        return result
 
 
 def read_header(source):

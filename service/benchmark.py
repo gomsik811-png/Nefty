@@ -12,8 +12,9 @@ from time import perf_counter
 
 import pandas as pd
 
-from app import BASELINE_THRESHOLD, risk_status, summarize
+from app import BASELINE_THRESHOLD, SAMPLE_PATH, risk_status, summarize
 from inference import FlowModel, read_flows
+from monitoring import window_status
 
 
 ROOT = Path(__file__).resolve().parent
@@ -56,10 +57,11 @@ def measure(model, payload, size):
     started = perf_counter()
     flows = read_flows(io.BytesIO(payload), model.features)
     validated = perf_counter()
-    result = model.predict(flows)
+    result = model.predict(flows, inference_ms=[])
     predicted = perf_counter()
     result["현재 판정"] = risk_status(result["공격 점수"], BASELINE_THRESHOLD)
     summary = summarize(result)
+    window_status(result)
     finished = perf_counter()
 
     if len(flows) != size or len(result) != size or int(summary["예측 건수"].sum()) != size:
@@ -102,7 +104,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=ROOT / "artifacts",
                         help="신뢰하는 팀 모델의 model.joblib 및 입력 명세 폴더")
-    parser.add_argument("--sample", type=Path, default=ROOT / "split_v2_test_replay_sample.csv",
+    parser.add_argument("--sample", type=Path, default=SAMPLE_PATH,
                         help="실제 유형이 있는 테스트 샘플 CSV")
     parser.add_argument("--sizes", type=positive_integer, nargs="+", default=DEFAULT_SIZES,
                         help="입력 건수 (기본값 100 1000 10000)")
@@ -137,7 +139,7 @@ def main():
             "warmups_per_size": 1,
             "trials_per_size": args.rounds,
             "trial_order_seed": 42,
-            "includes": "CSV 읽기·검증, 모델 입력 변환·추론, 위험 판정·유형별 집계",
+            "includes": "CSV 읽기·검증, 모델 입력 변환·추론·결과 구성, 위험 판정·최근 구간·유형별 집계",
             "excludes": "모델 로딩, 입력 데이터 생성, 파일 업로드, 네트워크, 브라우저 렌더링",
             "validation": "정답 라벨이 있는 모든 입력 행의 예측 및 집계 건수 일치",
         },

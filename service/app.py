@@ -10,19 +10,20 @@ import streamlit as st
 from lightgbm.basic import LightGBMError
 
 from csv_picker import MAX_CSV_MB, select_session_csv, session_csv_source
-from inference import CLASS_NAMES, ENDPOINT_LABELS, SCORE_COLUMNS, FlowModel, read_flows
-from monitoring import window_status
+from inference import (
+    CLASS_NAMES, ENDPOINT_LABELS, INFERENCE_TIME_COLUMN, INFERENCE_TIME_KIND_COLUMN,
+    SCORE_COLUMNS, SINGLE_FLOW_TIMING, FlowModel, read_flows,
+)
+from monitoring import ACTIVE_ATTACK_RATIO, TREND_WINDOW, recent_alerts, window_status
 
 
 ROOT = Path(__file__).resolve().parent
-SAMPLE_PATH = ROOT / "split_v2_test_replay_sample.csv"
+SAMPLE_PATH = ROOT / "split_v2_test_demo_sequence.csv"
+EXPECTED_RUN_ID = "20261202-0746_승민_lgbm_raw"
 BASELINE_THRESHOLD = 70
 WARNING_THRESHOLD = 40
 REPLAY_INTERVAL = 1.0
 FLOWS_PER_GROUP = 10
-TREND_WINDOW = 10
-FOCUS_PERCENT = 60
-FOCUS_WINDOWS = 3
 TIMELINE_LIMIT = 120
 TYPE_COLORS = ["#8498ae", "#5a9ef0", "#28c4a3", "#f0ad5a", "#b28bf1"]
 SCORE_FORMAT = ".6%"
@@ -31,7 +32,7 @@ HISTORY_ROW_HEIGHT = 37
 
 @st.cache_resource
 def load_model():
-    return FlowModel.load(ROOT / "artifacts")
+    return FlowModel.load(ROOT / "artifacts", expected_run_id=EXPECTED_RUN_ID)
 
 
 def risk_status(scores, threshold):
@@ -51,20 +52,14 @@ def advance_replay(count=1):
     try:
         model = load_model()
         inference_ms = []
-        started = perf_counter()
         history = model.predict(flows.iloc[start:stop], inference_ms=inference_ms)
-        batch_ms = (perf_counter() - started) * 1000
     except (LightGBMError, ValueError) as error:
         st.session_state["replay_error"] = f"모델 예측 중 오류가 발생했어요. {error}"
         st.session_state["running"] = False
         return
     st.session_state["history"].append(history)
     st.session_state["cursor"] = stop
-    timing = st.session_state.setdefault("processing", {"batch_ms": 0.0, "model_ms": 0.0})
-    timing["batch_ms"] += batch_ms
-    timing["model_ms"] += inference_ms[0]
-    timing["last_batch_ms"] = batch_ms
-    timing["last_count"] = len(history)
+    st.session_state["last_processing"] = (len(history), inference_ms[0])
     st.session_state.pop("replay_error", None)
     if stop == len(flows):
         st.session_state["running"] = False
@@ -119,27 +114,16 @@ def show_chart(chart):
     st.altair_chart(styled, width="stretch", theme=None)
 
 
-def recent_alerts(result, window_size=TREND_WINDOW):
-    window = result["현재 판정"].eq("공격 의심").astype(int).rolling(window_size, min_periods=1)
-    return result.assign(
-        **{
-            "공격 의심 비율": window.mean(),
-            "집계 대상": window.count().astype(int),
-            "공격 의심 건수": window.sum().astype(int),
-        }
-    )
-
-
-def render_trend_chart(result, threshold, axis_title, window_size):
+def render_trend_chart(result, threshold, axis_title):
     columns = ["replay_order", "현재 판정", "예측 유형", "공격 점수"]
-    context = result.loc[:, columns].tail(TIMELINE_LIMIT + window_size - 1)
-    data = recent_alerts(context, window_size).tail(TIMELINE_LIMIT)
+    context = result.loc[:, columns].tail(TIMELINE_LIMIT + TREND_WINDOW - 1)
+    data = recent_alerts(context).tail(TIMELINE_LIMIT)
     latest = data.iloc[-1]
     st.html(
         f'<div class="nefty-trend-stat"><strong>{latest["공격 의심 비율"]:.0%}</strong>'
         f'<span>최근 {latest["집계 대상"]:,}건 중 {latest["공격 의심 건수"]:,}건 공격 의심</span></div>'
     )
-    caption = f"각 지점까지 최근 {window_size}건 집계 · 공격 의심 기준 {threshold}%"
+    caption = f"각 지점까지 최근 {TREND_WINDOW}건 집계 · 개별 Flow 의심 기준 {threshold}%"
     if len(result) > TIMELINE_LIMIT:
         caption += f" · 최근 {TIMELINE_LIMIT}건 표시"
     st.caption(caption)
@@ -272,34 +256,42 @@ def render_flow_detail(result):
         st.caption("이 Flow에 기록된 출발지·대상 정보가 없어요.")
 
 
-def render_window_status(result, window_size, focus_percent, focus_windows):
-    status = window_status(result, window=window_size, focus_percent=focus_percent, min_windows=focus_windows)
-    color = {"의심 없음": "gray", "의심 관찰": "orange", "의심 집중": "red"}[status.status]
+def render_window_status(result):
+    status = window_status(result, replay_interval_seconds=REPLAY_INTERVAL)
+    active = status.state == "공격 진행 중"
     with st.container(border=True, key="nefty_window"):
         headline, detail = st.columns([1, 2.6], gap="small", vertical_alignment="center")
-        headline.markdown("**최근 구간**")
-        headline.badge(status.status, color=color)
-        detail.markdown(f"최근 {status.window_count:,}건 중 **{status.suspect_count:,}건** 공격 의심")
-        if status.representative_type:
-            detail.caption(f"대표 예측 유형 {status.representative_type} · 평균 공격 점수 {status.mean_attack_score:.1%}")
-        if status.consecutive_windows:
-            detail.caption(f"집중 기준 {status.consecutive_windows:,}회 연속 · #{status.start_replay_order:,}부터")
-        st.caption(f"최근 {window_size}건에서 {focus_percent}% 이상 의심인 구간이 "
-                   f"{focus_windows}회 연속이면 집중으로 표시해요. 재생 순번 기준이에요.")
+        headline.markdown("**최근 구간 상태**")
+        headline.badge(status.state, color="red" if active else "green")
+        detail.markdown(f"최근 {status.count:,}건 중 **{status.suspect_count:,}건** 공격 의심 ({status.suspect_ratio:.0%})")
+        risk = status.mean_attack_score
+        representative = status.representative_type if active else None
+        details = f"대표 유형 {representative or '—'} · 위험도 {risk:.1%}" if risk is not None else "위험도 —"
+        detail.caption(details)
+        if active:
+            detail.caption(f"지속 {status.streak_count:,}건 · 재생 환산 {status.duration_seconds:,.0f}초 "
+                           f"(#{status.streak_start_replay_order:,}부터)")
+        if status.count < TREND_WINDOW:
+            st.caption(f"구간 집계 준비 {status.count}/{TREND_WINDOW}건")
+        st.caption(f"최근 {TREND_WINDOW}건 중 공격 의심이 {ACTIVE_ATTACK_RATIO:.0%}(임시) 이상이면 공격 진행 중으로 표시해요. "
+                   "위험도는 최근 구간의 평균 공격 점수예요. DDoS와 DoS는 서로 혼동될 수 있어요.")
 
 
-def render_performance():
-    timing = st.session_state.get("processing")
-    if not timing or not timing["batch_ms"]:
-        return
+def render_performance(result):
+    times = result[INFERENCE_TIME_COLUMN]
+    singles = times[result[INFERENCE_TIME_KIND_COLUMN].eq(SINGLE_FLOW_TIMING)]
+    total_ms = times.sum()
     with st.expander("처리 성능", expanded=True):
-        load, inference, throughput = st.columns(3, gap="small")
+        load, average, p95, throughput = st.columns(4, gap="small")
         read_ms = st.session_state.get("csv_read_ms")
-        load.metric("CSV 읽기·검증", f"{read_ms:,.1f}ms" if read_ms is not None else "—")
-        inference.metric("모델 추론 합계", f"{timing['model_ms']:,.1f}ms")
-        throughput.metric("분석 처리량", f"{st.session_state['cursor'] * 1000 / timing['batch_ms']:,.0f}건/초")
-        st.caption(f"최근 실행 {timing['last_count']:,}건 · {timing['last_batch_ms']:,.1f}ms "
-                   "(변환·추론·결과 구성). 업로드와 화면 표시 시간은 포함하지 않아요.")
+        load.metric("CSV 읽기·검증", f"{read_ms:,.1f} ms" if read_ms is not None else "—")
+        average.metric("평균 추론 시간", f"{times.mean():,.2f} ms/건")
+        p95.metric("단건 추론 P95", f"{singles.quantile(0.95):,.2f} ms" if len(singles) else "—",
+                   help="단건으로 직접 잰 시간 중 95%가 이 값 이내예요.")
+        throughput.metric("추론 처리량", f"{len(times) * 1000 / total_ms:,.0f}건/초" if total_ms > 0 else "—")
+        last_count, last_ms = st.session_state["last_processing"]
+        st.caption(f"최근 실행 {last_count:,}건 · {last_ms:,.2f} ms. 단건 실측 {len(singles):,}건. "
+                   "배치는 호출 시간을 건수로 나눠 기록해요. 측정 범위는 입력 변환·추론·결과 구성입니다.")
 
 
 def history_csv(result):
@@ -312,7 +304,7 @@ def history_csv(result):
     return exported.to_csv(index=False).encode("utf-8-sig")
 
 
-def render_history(history, threshold, window_size, focus_percent, focus_windows):
+def render_history(history, threshold):
     result = history.copy()
     score = result["공격 점수"]
     result["70% 기준 판정"] = risk_status(score, BASELINE_THRESHOLD)
@@ -320,6 +312,7 @@ def render_history(history, threshold, window_size, focus_percent, focus_windows
     result["현재 기준 (%)"] = threshold
     changed = result["70% 기준 판정"].ne(result["현재 판정"])
 
+    render_window_status(result)
     with st.container(key="nefty_summary"):
         total, alerts, warning, normal = st.columns(4, gap="small")
         total.metric("분석한 Flow", f"{len(result):,}건", border=True)
@@ -333,7 +326,6 @@ def render_history(history, threshold, window_size, focus_percent, focus_windows
         columns = st.columns(len(CLASS_NAMES), gap="small")
         for column, name, count in zip(columns, summary["유형"], summary["예측 건수"]):
             column.metric(name, f"{count:,}건", border=True)
-    render_window_status(result, window_size, focus_percent, focus_windows)
 
     with st.container(key="nefty_analysis"):
         chart_column, detail_column = st.columns([2.1, 1], gap="small")
@@ -349,15 +341,16 @@ def render_history(history, threshold, window_size, focus_percent, focus_windows
             elif mode == "유형별 건수":
                 render_type_chart(result, order_title)
             else:
-                render_trend_chart(result, threshold, order_title, window_size)
+                render_trend_chart(result, threshold, order_title)
         with detail_column, st.container(border=True, key="nefty_detail"):
             render_flow_detail(result)
 
-    render_performance()
+    render_performance(result)
     endpoints = [name for name in ENDPOINT_LABELS if name in result]
     visible = [
         "replay_order", "timestamp", "Duration", "Number", "실제 유형", "예측 유형",
-        "공격 점수", "70% 기준 판정", "현재 판정", *endpoints, *SCORE_COLUMNS,
+        "공격 점수", "70% 기준 판정", "현재 판정", INFERENCE_TIME_COLUMN, INFERENCE_TIME_KIND_COLUMN,
+        *endpoints, *SCORE_COLUMNS,
     ]
     result["timestamp"] = result["timestamp"].astype("string").fillna("기록 없음")
     columns = {
@@ -365,6 +358,7 @@ def render_history(history, threshold, window_size, focus_percent, focus_windows
         "timestamp": st.column_config.TextColumn("수집 시각"),
         "Duration": st.column_config.NumberColumn("Flow 지속 (초)", format="%.3f"),
         "Number": st.column_config.NumberColumn("패킷 수"),
+        INFERENCE_TIME_COLUMN: st.column_config.NumberColumn("추론 (ms/건)", format="%.3f"),
         **{name: st.column_config.TextColumn(ENDPOINT_LABELS[name]) for name in endpoints},
     }
     score_columns = ["공격 점수", *SCORE_COLUMNS]
@@ -379,9 +373,10 @@ def render_history(history, threshold, window_size, focus_percent, focus_windows
         st.dataframe(table, hide_index=True, row_height=HISTORY_ROW_HEIGHT, column_config=columns)
     with summary_tab:
         if "재현율" in summary:
-            st.caption("실제 라벨이 있는 분석 기록의 유형별 재현율")
+            labeled_rows = int(result["실제 유형"].notna().sum())
+            st.caption(f"실제 라벨을 인식한 {labeled_rows:,}/{len(result):,}건으로 유형별 재현율을 계산했어요.")
         else:
-            st.caption("실제 라벨이 없어 유형별 예측 건수만 표시해요.")
+            st.caption("인식된 실제 라벨이 0건이라 유형별 예측 건수만 표시해요.")
         st.dataframe(
             summary, hide_index=True, row_height=HISTORY_ROW_HEIGHT,
             column_config={"재현율": st.column_config.NumberColumn(format="percent")},
@@ -399,7 +394,7 @@ def render_history(history, threshold, window_size, focus_percent, focus_windows
     )
 
 
-def render_replay(threshold, window_size, focus_percent, focus_windows):
+def render_replay(threshold):
     size = len(st.session_state["flows"])
     if st.session_state["running"] and monotonic() >= st.session_state["next_tick"]:
         advance_replay()
@@ -448,14 +443,14 @@ def render_replay(threshold, window_size, focus_percent, focus_windows):
 
     if cursor:
         history = pd.concat(st.session_state["history"], ignore_index=True)
-        render_history(history, threshold, window_size, focus_percent, focus_windows)
+        render_history(history, threshold)
 
 
 def reset_replay():
     st.session_state["cursor"] = 0
     st.session_state["running"] = False
     st.session_state["history"] = []
-    st.session_state["processing"] = {"batch_ms": 0.0, "model_ms": 0.0}
+    st.session_state.pop("last_processing", None)
     st.session_state.pop("detail_flow", None)
     st.session_state.pop("replay_error", None)
 
@@ -467,11 +462,15 @@ def main():
         '<header class="nefty-header"><h1>네프티파이</h1>'
         '<p>LightGBM 실제 추론 · raw 전처리 · 정상과 공격 4종 분류</p></header>'
     )
+    st.caption("공개 IoT 데이터 기반의 추정 점수입니다. 화면은 분석 결과를 제공하며, 차단·대응은 운영자가 판단합니다.")
     try:
         model = load_model()
     except (OSError, ValueError, KeyError) as error:
         st.error(f"LightGBM 모델을 불러올 수 없어요. {error}")
         return
+    if st.session_state.get("active_run_id") != model.run["run_id"]:
+        reset_replay()
+        st.session_state["active_run_id"] = model.run["run_id"]
 
     with st.sidebar:
         st.header("분석 설정")
@@ -486,10 +485,6 @@ def main():
             session_csv = select_session_csv()
         threshold = st.slider("공격 의심 기준 (%)", WARNING_THRESHOLD, 100, BASELINE_THRESHOLD)
         st.caption(f"공격 의심 기준보다 낮고 {WARNING_THRESHOLD}% 이상이면 주의로 표시해요.")
-        with st.expander("구간 판단 설정"):
-            window_size = st.number_input("집계할 최근 Flow 수", 3, 50, TREND_WINDOW)
-            focus_percent = st.number_input("집중으로 볼 의심 비율 (%)", 1, 100, FOCUS_PERCENT)
-            focus_windows = st.number_input("필요한 연속 구간 수", 1, 10, FOCUS_WINDOWS)
 
     if use_sample or use_upload or session_csv is not None:
         try:
@@ -519,9 +514,9 @@ def main():
             st.write("분석 설정에서 테스트 샘플을 불러오거나 Flow CSV를 업로드해 주세요.")
         return
     if st.session_state["is_sample"]:
-        st.caption("테스트 Flow 100건 · 유형별 20건 · 시연용 순서")
+        st.caption("테스트 Flow 100건 · 유형별 20건 · 정상과 공격 구간을 배치한 시연 순서")
     interval = REPLAY_INTERVAL if st.session_state["running"] else None
-    st.fragment(render_replay, run_every=interval)(threshold, window_size, focus_percent, focus_windows)
+    st.fragment(render_replay, run_every=interval)(threshold)
 
 
 if __name__ == "__main__":
