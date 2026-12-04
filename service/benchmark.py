@@ -12,12 +12,11 @@ from time import perf_counter
 
 import pandas as pd
 
-from app import BASELINE_THRESHOLD, SAMPLE_PATH, risk_status, summarize
-from inference import FlowModel, read_flows
+from app import BASELINE_THRESHOLD, risk_status, summarize
+from inference import FlowModel, get_model_profile, read_flows
 from monitoring import window_status
 
 
-ROOT = Path(__file__).resolve().parent
 DEFAULT_SIZES = (100, 1000, 10000)
 
 
@@ -101,11 +100,9 @@ def run_benchmark(model, payloads, rounds):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, default=ROOT / "artifacts",
-                        help="신뢰하는 팀 모델의 model.joblib 및 입력 명세 폴더")
-    parser.add_argument("--sample", type=Path, default=SAMPLE_PATH,
-                        help="실제 유형이 있는 테스트 샘플 CSV")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="NEFTY_MODEL_PROFILE: split_v2(기본) 또는 split_v3")
+    parser.add_argument("--model-dir", type=Path, help="같은 분할의 모델 묶음 폴더 (기본값은 실행 설정에 따라 선택)")
+    parser.add_argument("--sample", type=Path, help="실제 유형이 있는 테스트 샘플 CSV (기본값은 실행 설정에 따라 선택)")
     parser.add_argument("--sizes", type=positive_integer, nargs="+", default=DEFAULT_SIZES,
                         help="입력 건수 (기본값 100 1000 10000)")
     parser.add_argument("--rounds", type=positive_integer, default=9,
@@ -115,8 +112,14 @@ def main():
         parser.error("입력 건수는 중복 없이 지정해 주세요.")
 
     try:
-        model = FlowModel.load(args.model_dir)
-        source_rows, payloads = build_inputs(args.sample, args.sizes)
+        profile = get_model_profile()
+        sample = args.sample or profile.sample_path
+        model = FlowModel.load(
+            args.model_dir or profile.model_directory,
+            expected_run_id=profile.run_id if args.model_dir is None else None,
+            expected_split=profile.split_version,
+        )
+        source_rows, payloads = build_inputs(sample, args.sizes)
         results = run_benchmark(model, payloads, args.rounds)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
@@ -132,7 +135,7 @@ def main():
             "pandas": pd.__version__,
         },
         "method": {
-            "sample_filename": args.sample.name,
+            "sample_filename": sample.name,
             "source_rows": source_rows,
             "input": "샘플을 반복하고 재생 순번을 새로 부여한 메모리 CSV",
             "attack_threshold_percent": BASELINE_THRESHOLD,

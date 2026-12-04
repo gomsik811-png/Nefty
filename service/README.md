@@ -4,9 +4,14 @@
 
 ## 파일 준비
 
-1. 팀에서 선정한 `20261202-0746_승민_lgbm_raw`의 `model.joblib`, `preprocess.json`, `run_info.json`을 내려받아 `service/artifacts/`에 넣습니다. 앱은 실행 ID와 `split_v2`, `raw`, 특성 69개를 검사합니다. [팀 Drive 모델 폴더](https://drive.google.com/drive/folders/1kFePuR_ZaBx3Xfr_9HUNoHqGFGWHYYc_)
-2. `split_v2_test_demo_sequence.csv`를 내려받아 `service/`에 둡니다. **테스트 샘플 불러오기**는 공식 `split_v2` 테스트 행에서 뽑은 유형별 20건, 총 100건을 불러옵니다. 정상 7건·공격 40건·정상 6건·공격 40건·정상 7건 순으로 재생합니다. [팀 Drive 서비스 시연 자료](https://drive.google.com/drive/folders/1TnsiJbrdyjbc48231EznPAZ_RVhZOvg-)
-3. 쇼핑몰 상황을 시연하려면 같은 폴더의 `nefty_shopping_mall_scenario.csv`를 **Flow CSV**로 선택한 뒤 **업로드한 CSV 불러오기**를 누릅니다.
+사용할 모델 폴더에서 `model.joblib`, `preprocess.json`, `run_info.json`을 내려받고, **팀 Drive 서비스 시연 자료**에서 해당 테스트 CSV를 받습니다. 모델 세 파일은 같은 실행 폴더에서 받습니다. 앱이 실행 ID, 분할 버전, `raw` 전처리, 특성 69개를 확인합니다. [팀 Drive 서비스 시연 자료](https://drive.google.com/drive/folders/1TnsiJbrdyjbc48231EznPAZ_RVhZOvg-)
+
+| 실행 모드 | 모델 파일을 둘 위치 | 테스트 CSV를 둘 위치 | 모델 출처 |
+| --- | --- | --- | --- |
+| 공식 기본 모델 · `split_v2` · 70:15:15 | `service/artifacts/` | `service/split_v2_test_demo_sequence.csv` | [승민 0746](https://drive.google.com/drive/folders/1kFePuR_ZaBx3Xfr_9HUNoHqGFGWHYYc_) |
+| 비교 실험 · `split_v3` · 70:10:20 | `service/artifacts/split_v3/` | `service/split_v3_test_replay_sample.csv` | [현우 0753](https://drive.google.com/drive/folders/1SqmEsfoAjjW66o4uRSqE2HCqkwC3jD5p) |
+
+쇼핑몰 상황을 시연하려면 서비스 시연 자료의 `nefty_shopping_mall_scenario.csv`를 **Flow CSV**로 선택한 뒤 **업로드한 CSV 불러오기**를 누릅니다. 이 예시는 `split_v2` 검증 데이터에서 구성했습니다.
 
 서비스 ZIP을 받았다면 새 빈 폴더에 풉니다. 압축을 푼 폴더의 루트에는 `service/`와 `src/`가 나란히 있어야 합니다. 그 위치에서 아래 실행 명령을 시작합니다.
 
@@ -21,6 +26,7 @@ Set-Location service
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
+Remove-Item Env:NEFTY_MODEL_PROFILE -ErrorAction SilentlyContinue
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8514
 ```
 
@@ -30,10 +36,31 @@ $env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
 cd service
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+unset NEFTY_MODEL_PROFILE
 PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8514
 ```
 
 브라우저에서 [로컬 대시보드](http://127.0.0.1:8514/)를 엽니다. 같은 포트를 사용 중이면 실행 명령의 `8514`를 비어 있는 포트로 바꿉니다.
+
+### 70:10:20 비교 실험 열기
+
+같은 가상 환경에서 `NEFTY_MODEL_PROFILE=split_v3`를 지정하고 앱을 실행합니다. 아래 예시는 8515번 포트를 사용해 기본 화면과 나란히 열 수 있습니다.
+
+**Windows PowerShell**
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
+$env:NEFTY_MODEL_PROFILE = "split_v3"
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
+```
+
+**macOS/Linux**
+
+```sh
+NEFTY_MODEL_PROFILE=split_v3 PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
+```
+
+[로컬 비교 화면](http://127.0.0.1:8515/)에서 **테스트 샘플 불러오기**를 누르면 현재 분할의 테스트 샘플이 열립니다.
 
 ## CSV 재생과 결과 확인
 
@@ -43,22 +70,31 @@ PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run app.py --server.addre
 - **처리 성능**은 CSV 읽기·검증 시간, 평균 추론 시간, 단건 실측 P95, 추론 처리량을 보여줍니다. 추론 시간에는 입력 변환·모델 실행·결과 구성이 포함됩니다. 한 번에 여러 건을 분석하면 호출 시간을 건수로 나눠 기록합니다. 네트워크 전송, 재생 대기와 브라우저 표시 시간은 별도입니다.
 - 실제 라벨을 인식한 행으로 유형별 재현율을 계산합니다. 분석 이력은 현재 접속 세션에 있으며, 새로고침하면 초기화됩니다. **분석 이력 CSV 다운로드**로 결과를 저장할 수 있습니다.
 
+| 로컬 시연 표본 | 구성 | 결과 |
+| --- | --- | --- |
+| `split_v2` 기본 테스트 | 100건. 정상과 공격 4종 각 20건. 정상 7·공격 40·정상 6·공격 40·정상 7건 순으로 재생 | 공격 의심 80건, 유형 일치 98건, DoS 2건을 DDoS로 예측 |
+| `split_v3` 비교 테스트 | 99건. 기존 표본에서 `split_v3` 테스트에 속하는 행만 남김. 정상 19건, 공격 4종 각 20건 | 공격 의심 80건, 유형 일치 97건, DoS 2건을 DDoS로 예측 |
+
+두 테스트 표본은 같은 99건을 공유합니다. 정상 1건이 `split_v3`에서 검증 세트로 이동했습니다. 공통 행의 다섯 유형 점수는 두 모델에서 모두 같았습니다. 전체 시험 성능과 분할 검증은 [구현 기능 명세](FUNC_SPEC_IMPLEMENTED.md#시연-데이터와-모델)에서 확인할 수 있습니다.
+
 쇼핑몰 시나리오는 공개 UIA-IOT-IDS의 `split_v2` 검증 샘플에서 고른 Flow 60건입니다. 원본 특성과 라벨을 보존하고 시연 순서와 화면 시각을 구성했습니다. 원본 수집 시각은 파일의 `original_capture_timestamp`에서 확인할 수 있습니다. 현재 범위는 CSV 재생과 접속 중 이력 조회입니다.
 
 ## 일괄 처리 시간 다시 측정
 
-모델 세 파일과 기본 테스트 샘플을 준비한 뒤 `service/`에서 실행합니다. 공식 테스트 샘플을 반복한 100건·1,000건·10,000건 입력을 크기별로 9회 처리하고 중앙값을 JSON으로 출력합니다.
+`split_v2` 모델 세 파일과 기본 테스트 샘플을 준비한 뒤 `service/`에서 실행합니다. 기본 테스트 샘플을 반복한 100건·1,000건·10,000건 입력을 크기별로 9회 처리하고 중앙값을 JSON으로 출력합니다.
 
 **Windows PowerShell**
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
+Remove-Item Env:NEFTY_MODEL_PROFILE -ErrorAction SilentlyContinue
 .\.venv\Scripts\python.exe benchmark.py --sample split_v2_test_demo_sequence.csv
 ```
 
 **macOS/Linux**
 
 ```sh
+unset NEFTY_MODEL_PROFILE
 PYTHONPATH="$PWD/../src" .venv/bin/python benchmark.py --sample split_v2_test_demo_sequence.csv
 ```
 

@@ -1,4 +1,4 @@
-"""Nefty local dashboard connected to the team's split_v2 LightGBM run."""
+"""Nefty local dashboard with official and comparison LightGBM runs."""
 
 from pathlib import Path
 from time import monotonic, perf_counter
@@ -12,14 +12,12 @@ from lightgbm.basic import LightGBMError
 from csv_picker import MAX_CSV_MB, select_session_csv, session_csv_source
 from inference import (
     CLASS_NAMES, ENDPOINT_LABELS, INFERENCE_TIME_COLUMN, INFERENCE_TIME_KIND_COLUMN,
-    SCORE_COLUMNS, SINGLE_FLOW_TIMING, FlowModel, read_flows,
+    SCORE_COLUMNS, SINGLE_FLOW_TIMING, FlowModel, get_model_profile, read_flows,
 )
 from monitoring import ACTIVE_ATTACK_RATIO, TREND_WINDOW, recent_alerts, window_status
 
 
 ROOT = Path(__file__).resolve().parent
-SAMPLE_PATH = ROOT / "split_v2_test_demo_sequence.csv"
-EXPECTED_RUN_ID = "20261202-0746_승민_lgbm_raw"
 BASELINE_THRESHOLD = 70
 WARNING_THRESHOLD = 40
 REPLAY_INTERVAL = 1.0
@@ -31,8 +29,10 @@ HISTORY_ROW_HEIGHT = 37
 
 
 @st.cache_resource
-def load_model():
-    return FlowModel.load(ROOT / "artifacts", expected_run_id=EXPECTED_RUN_ID)
+def load_model(profile):
+    return FlowModel.load(
+        profile.model_directory, expected_run_id=profile.run_id, expected_split=profile.split_version,
+    )
 
 
 def risk_status(scores, threshold):
@@ -50,7 +50,7 @@ def advance_replay(count=1):
     if start == stop:
         return
     try:
-        model = load_model()
+        model = load_model(get_model_profile())
         inference_ms = []
         history = model.predict(flows.iloc[start:stop], inference_ms=inference_ms)
     except (LightGBMError, ValueError) as error:
@@ -464,17 +464,22 @@ def main():
     )
     st.caption("공개 IoT 데이터 기반의 추정 점수입니다. 화면은 분석 결과를 제공하며, 차단·대응은 운영자가 판단합니다.")
     try:
-        model = load_model()
+        profile = get_model_profile()
+        model = load_model(profile)
     except (OSError, ValueError, KeyError) as error:
         st.error(f"LightGBM 모델을 불러올 수 없어요. {error}")
         return
     if st.session_state.get("active_run_id") != model.run["run_id"]:
         reset_replay()
+        for key in ("flows", "source_name", "is_sample", "csv_read_ms"):
+            st.session_state.pop(key, None)
         st.session_state["active_run_id"] = model.run["run_id"]
 
+    is_comparison = profile.split_version == "split_v3"
+    model_label = "70:10:20 비교 모델" if is_comparison else "공식 모델"
     with st.sidebar:
         st.header("분석 설정")
-        st.caption(f"학습 결과 {model.run['run_id']} · split_v2")
+        st.caption(f"{model_label} · {model.run['run_id']} · {model.run['split_version']}")
         use_sample = st.button("테스트 샘플 불러오기", type="primary", width="stretch")
         uploaded = st.file_uploader("Flow CSV", type=["csv"])
         use_upload = st.button("업로드한 CSV 불러오기", disabled=uploaded is None, width="stretch")
@@ -489,9 +494,9 @@ def main():
     if use_sample or use_upload or session_csv is not None:
         try:
             if use_sample:
-                if not SAMPLE_PATH.is_file():
-                    raise ValueError(f"서비스 폴더에 {SAMPLE_PATH.name} 파일을 넣어 주세요.")
-                source, source_name = SAMPLE_PATH, "split_v2 테스트 샘플"
+                if not profile.sample_path.is_file():
+                    raise ValueError(f"서비스 폴더에 {profile.sample_path.name} 파일을 넣어 주세요.")
+                source, source_name = profile.sample_path, f"{profile.split_version} 시험 시연 샘플"
             elif use_upload:
                 source, source_name = uploaded, uploaded.name
             else:
@@ -514,7 +519,11 @@ def main():
             st.write("분석 설정에서 테스트 샘플을 불러오거나 Flow CSV를 업로드해 주세요.")
         return
     if st.session_state["is_sample"]:
-        st.caption("테스트 Flow 100건 · 유형별 20건 · 정상과 공격 구간을 배치한 시연 순서")
+        count = len(st.session_state["flows"])
+        if is_comparison:
+            st.caption(f"{profile.split_version} 시험 소속을 확인한 시연 Flow {count:,}건 · 유형별 집계는 이 샘플 기준")
+        else:
+            st.caption(f"시험 시연 Flow {count:,}건 · 정상과 공격 구간을 배치한 재생 순서")
     interval = REPLAY_INTERVAL if st.session_state["running"] else None
     st.fragment(render_replay, run_every=interval)(threshold)
 

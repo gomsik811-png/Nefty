@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from dataclasses import dataclass
+from os import getenv
 from pathlib import Path
 from time import perf_counter
 
@@ -31,6 +32,35 @@ TRUTH_NAMES = {name.casefold(): label for name, label in LABEL_NAMES.items()}
 TRUTH_NAMES.update({"benign": "정상", "recon": "정찰·스캔"})
 ENDPOINT_LABELS = {"src_ip": "출발지 IP", "dst_ip": "대상 IP", "target_server": "대상 서버"}
 META_COLUMNS = ("replay_order", "timestamp", *TRUTH_COLUMNS, *ENDPOINT_LABELS)
+SERVICE_ROOT = Path(__file__).resolve().parent
+
+
+@dataclass(frozen=True)
+class ModelProfile:
+    split_version: str
+    run_id: str
+    model_directory: Path
+    sample_path: Path
+
+
+MODEL_PROFILES = {
+    "split_v2": ModelProfile(
+        "split_v2", "20261202-0746_승민_lgbm_raw", SERVICE_ROOT / "artifacts",
+        SERVICE_ROOT / "split_v2_test_demo_sequence.csv",
+    ),
+    "split_v3": ModelProfile(
+        "split_v3", "20261204-0753_현우_lgbm_raw", SERVICE_ROOT / "artifacts" / "split_v3",
+        SERVICE_ROOT / "split_v3_test_replay_sample.csv",
+    ),
+}
+
+
+def get_model_profile() -> ModelProfile:
+    name = getenv("NEFTY_MODEL_PROFILE", "split_v2")
+    if name not in MODEL_PROFILES:
+        choices = ", ".join(MODEL_PROFILES)
+        raise ValueError(f"NEFTY_MODEL_PROFILE은 {choices} 중 하나로 설정해 주세요. 현재 값: {name!r}")
+    return MODEL_PROFILES[name]
 
 
 @dataclass
@@ -40,21 +70,23 @@ class FlowModel:
     run: dict
 
     @classmethod
-    def load(cls, directory: Path, *, expected_run_id: str | None = None):
+    def load(cls, directory: Path, *, expected_run_id: str | None = None, expected_split: str = "split_v2"):
         run = json.loads((directory / "run_info.json").read_text(encoding="utf-8"))
         if not isinstance(run, dict):
             raise ValueError("모델 실행 정보의 형식을 확인해 주세요.")
         if expected_run_id is not None and run.get("run_id") != expected_run_id:
             found = run.get("run_id") or "기록 없음"
             raise ValueError(f"필요한 학습 결과는 {expected_run_id}이에요. 현재 학습 결과: {found}")
+        if run.get("split_version") != expected_split:
+            found = run.get("split_version") or "기록 없음"
+            raise ValueError(f"필요한 데이터 분할은 {expected_split}이에요. 현재 데이터 분할: {found}")
 
         preprocess = json.loads((directory / "preprocess.json").read_text(encoding="utf-8"))
         if not isinstance(preprocess, dict):
             raise ValueError("모델 전처리 명세의 형식을 확인해 주세요.")
         features = preprocess.get("features")
         if (
-            run.get("split_version") != "split_v2"
-            or preprocess.get("preprocess_id") != "raw"
+            preprocess.get("preprocess_id") != "raw"
             or preprocess.get("classes") != list(LABEL_NAMES)
             or not isinstance(features, list)
             or len(features) != 69
@@ -62,7 +94,7 @@ class FlowModel:
             or len(set(features)) != len(features)
             or set(features).intersection(META_COLUMNS)
         ):
-            raise ValueError("모델 실행 정보 또는 전처리 명세가 split_v2 · raw · 69개 특성 조건과 일치하지 않아요.")
+            raise ValueError("모델 전처리 명세가 raw · 69개 특성 · 5개 클래스 순서 조건과 일치하지 않아요.")
 
         estimator = joblib.load(directory / "model.joblib")
         if (

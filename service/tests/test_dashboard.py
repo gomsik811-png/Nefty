@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,8 +18,43 @@ from inference import (
     SCORE_COLUMNS,
     SINGLE_FLOW_TIMING,
     FlowModel,
+    get_model_profile,
     read_flows,
 )
+
+
+class ModelProfileTests(unittest.TestCase):
+    def test_default_remains_the_official_run(self):
+        with patch.dict(os.environ, {}, clear=True):
+            profile = get_model_profile()
+        self.assertEqual(profile.run_id, "20261202-0746_승민_lgbm_raw")
+        self.assertEqual(profile.split_version, "split_v2")
+        self.assertEqual(profile.model_directory.name, "artifacts")
+        self.assertEqual(profile.sample_path.name, "split_v2_test_demo_sequence.csv")
+
+    def test_opt_in_uses_separate_comparison_artifacts_and_sample(self):
+        with patch.dict(os.environ, {"NEFTY_MODEL_PROFILE": "split_v3"}):
+            profile = get_model_profile()
+        self.assertEqual(profile.run_id, "20261204-0753_현우_lgbm_raw")
+        self.assertEqual(profile.split_version, "split_v3")
+        self.assertEqual(profile.model_directory.parts[-2:], ("artifacts", "split_v3"))
+        self.assertEqual(profile.sample_path.name, "split_v3_test_replay_sample.csv")
+
+    def test_unknown_profile_does_not_fall_back_to_the_official_model(self):
+        with patch.dict(os.environ, {"NEFTY_MODEL_PROFILE": "unknown"}):
+            with self.assertRaisesRegex(ValueError, "NEFTY_MODEL_PROFILE.*split_v2.*split_v3.*unknown"):
+                get_model_profile()
+
+    @patch("inference.joblib.load")
+    def test_wrong_split_is_rejected_before_reading_the_estimator(self, deserialize):
+        info = {"run_id": "approved", "split_version": "split_v2"}
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "run_info.json").write_text(json.dumps(info), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "split_v3.*split_v2"):
+                FlowModel.load(directory, expected_run_id="approved", expected_split="split_v3")
+
+        deserialize.assert_not_called()
 
 
 class DashboardInputTests(unittest.TestCase):
