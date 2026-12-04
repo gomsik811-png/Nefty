@@ -38,7 +38,8 @@
 .st-key-nefty_replay,
 .st-key-nefty_replay_ready,
 .st-key-nefty_plot,
-.st-key-nefty_detail {
+.st-key-nefty_detail,
+.st-key-nefty_window {
   background: #131e2c;
   border-radius: 0.8rem;
 }
@@ -88,6 +89,23 @@
 .st-key-nefty_summary {
   container: nefty-summary / inline-size;
 }
+.st-key-nefty_type_totals {
+  container: nefty-types / inline-size;
+  gap: 0.45rem;
+}
+.st-key-nefty_type_totals [data-testid="stMetric"] {
+  padding: 0.55rem 0.75rem;
+  background: #131e2c;
+  border-color: #27384b;
+  border-radius: 0.6rem;
+}
+.st-key-nefty_type_totals [data-testid="stMetricValue"] {
+  font-size: clamp(1.15rem, 1.6vw, 1.55rem);
+  font-variant-numeric: tabular-nums;
+}
+.st-key-nefty_window {
+  padding: 0.9rem 1rem;
+}
 .st-key-nefty_analysis {
   container: nefty-analysis / inline-size;
 }
@@ -120,6 +138,14 @@
     gap: 0.6rem;
   }
   .st-key-nefty_summary [data-testid="stColumn"] { width: auto; min-width: 0; }
+}
+@container nefty-types (max-width: 650px) {
+  .st-key-nefty_type_totals [data-testid="stHorizontalBlock"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    gap: 0.55rem;
+  }
+  .st-key-nefty_type_totals [data-testid="stColumn"] { width: auto; min-width: 0; }
 }
 @container nefty-analysis (max-width: 760px) {
   .st-key-nefty_analysis [data-testid="stHorizontalBlock"] { flex-direction: column; }
