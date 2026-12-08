@@ -13,7 +13,7 @@ Python과 Streamlit 단일 앱에서 입력·추론·표시를 처리합니다. 
 | 항목 | 공식 기본 모델 | 비교 실험 |
 | --- | --- | --- |
 | 실행 ID | `20261202-0746_승민_lgbm_raw` | `20261204-0753_현우_lgbm_raw` |
-| 실행 설정 | 기본 실행 | `NEFTY_MODEL_PROFILE=split_v3` |
+| 실행 설정 | `app.py` 기본 또는 `NEFTY_MODEL_PROFILE=split_v2` | `home.py` 기본 또는 `NEFTY_MODEL_PROFILE=split_v3` |
 | 학습·검증·테스트 분할 | `split_v2` · 70:15:15 | `split_v3` · 70:10:20 |
 | 실제 학습·검증·테스트 행 수 | 1,747,183 · 374,156 · 374,287 | 1,747,183 · 249,493 · 498,950 |
 | 전처리·연결 모델 | LightGBM · `raw` · 수치 특성 69개 · 유형 5개 | LightGBM · `raw` · 수치 특성 69개 · 유형 5개 |

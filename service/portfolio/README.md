@@ -4,17 +4,17 @@
 
 ## 열기
 
-`service/` 폴더에서 `app.py` 대신 `home.py`를 실행합니다. 가상 환경과 `PYTHONPATH` 준비는 [서비스 README](../README.md)와 같습니다.
+`service/` 폴더에서 `home.py`를 실행합니다. 가상 환경 설치는 [서비스 README](../README.md)를 따릅니다. 두 모델 묶음과 시연 CSV는 대시보드 브랜치에 들어 있습니다.
 
 ```sh
-PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run home.py --server.address 127.0.0.1 --server.port 8514
+.venv/bin/python -m streamlit run home.py --server.address 127.0.0.1 --server.port 8514
 ```
 
 - 첫 화면은 **프로젝트 소개**입니다. 사이드바의 **관제 대시보드**나 **관제 대시보드에서 직접 재생** 버튼으로 대시보드에 들어갑니다.
 - 슬라이드는 스크롤이나 PageDown·스페이스 키로 한 장씩 넘어갑니다. 오른쪽 점을 누르면 해당 장으로 이동합니다.
 - 대시보드만 열려면 지금처럼 `streamlit run app.py`를 쓰면 됩니다.
 - 소개 페이지는 모델 파일과 시연 CSV 없이도 열립니다.
-- 현재 모델은 0753(split_v3)입니다. 대시보드를 같은 모델로 시연하려면 `NEFTY_MODEL_PROFILE=split_v3`를 지정하고 `artifacts/split_v3/`에 0753 모델 파일을 둡니다([서비스 README](../README.md#701020-비교-실험-열기)). 지정하지 않으면 대시보드는 0746으로 열립니다. 두 실행은 같은 학습 결과라 판정은 같습니다.
+- `home.py`에서 이동한 대시보드는 기본으로 소개 페이지와 같은 0753 모델(split_v3)을 사용합니다. `app.py`를 바로 실행하면 기본은 0746(split_v2)입니다. `NEFTY_MODEL_PROFILE`로 실행 모드를 지정할 수 있습니다. [실행 모드 안내](../README.md#701020-비교-실험-열기)
 
 ## 파일
 
@@ -40,7 +40,7 @@ PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run home.py --server.addr
 - 지금 `demo_summary.json`은 그 기록을 옮긴 것입니다(`"generated_by": "record"`). 모델 파일과 `nefty_shopping_mall_scenario.csv`가 있으면 아래 명령으로 실제 재생 결과로 바꿀 수 있습니다. 원본 행은 저장하지 않습니다.
 
 ```sh
-PYTHONPATH="$PWD/../src" .venv/bin/python -m portfolio.build_demo_summary nefty_shopping_mall_scenario.csv
+.venv/bin/python -m portfolio.build_demo_summary nefty_shopping_mall_scenario.csv
 ```
 
 ### 주요 컬럼 상관계수 (Colab)
@@ -55,7 +55,7 @@ PYTHONPATH="$PWD/../src" .venv/bin/python -m portfolio.build_demo_summary nefty_
 ## 테스트
 
 ```sh
-PYTHONPATH="$PWD/../src" .venv/bin/python -m unittest discover -s tests
+.venv/bin/python -m unittest discover -s tests
 ```
 
 `tests/test_portfolio.py`는 출처 누락, 유형 이름·색의 대시보드 일치, 시연 요약 검증, 구간 상태 계산, 상관 계산과 주요 컬럼 표시, 노트북과 코드 일치, 소개 페이지 열기와 대시보드 이동을 확인합니다.

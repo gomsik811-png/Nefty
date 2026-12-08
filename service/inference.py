@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import sys
 from dataclasses import dataclass
 from os import getenv
 from pathlib import Path
@@ -11,8 +12,14 @@ from time import perf_counter
 import joblib
 import numpy as np
 import pandas as pd
-from dataset import transform
 from lightgbm import LGBMClassifier
+
+SERVICE_ROOT = Path(__file__).resolve().parent
+REPOSITORY_ROOT = str(SERVICE_ROOT.parent)
+if REPOSITORY_ROOT not in sys.path:
+    sys.path.insert(0, REPOSITORY_ROOT)
+
+from src.dataset import transform
 
 LABEL_NAMES = {
     "Normal": "정상",
@@ -32,7 +39,6 @@ TRUTH_NAMES = {name.casefold(): label for name, label in LABEL_NAMES.items()}
 TRUTH_NAMES.update({"benign": "정상", "recon": "정찰·스캔"})
 ENDPOINT_LABELS = {"src_ip": "출발지 IP", "dst_ip": "대상 IP", "target_server": "대상 서버"}
 META_COLUMNS = ("replay_order", "timestamp", *TRUTH_COLUMNS, *ENDPOINT_LABELS)
-SERVICE_ROOT = Path(__file__).resolve().parent
 
 
 @dataclass(frozen=True)
@@ -55,8 +61,8 @@ MODEL_PROFILES = {
 }
 
 
-def get_model_profile() -> ModelProfile:
-    name = getenv("NEFTY_MODEL_PROFILE", "split_v2")
+def get_model_profile(default: str = "split_v2") -> ModelProfile:
+    name = getenv("NEFTY_MODEL_PROFILE", default)
     if name not in MODEL_PROFILES:
         choices = ", ".join(MODEL_PROFILES)
         raise ValueError(f"NEFTY_MODEL_PROFILE은 {choices} 중 하나로 설정해 주세요. 현재 값: {name!r}")

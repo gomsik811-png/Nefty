@@ -2,32 +2,42 @@
 
 학습한 LightGBM으로 Flow CSV를 재생하고 공격 유형과 의심 구간을 확인하는 Streamlit 대시보드입니다. 화면 구성과 입력·판정 규칙은 [구현 기능 명세](FUNC_SPEC_IMPLEMENTED.md)에 정리했습니다.
 
-## 파일 준비
+## 팀 공용 실행 파일
 
-사용할 모델 폴더에서 `model.joblib`, `preprocess.json`, `run_info.json`을 내려받고, **팀 Drive 서비스 시연 자료**에서 해당 테스트 CSV를 받습니다. 모델 세 파일은 같은 실행 폴더에서 받습니다. 앱이 실행 ID, 분할 버전, `raw` 전처리, 특성 69개를 확인합니다. [팀 Drive 서비스 시연 자료](https://drive.google.com/drive/folders/1TnsiJbrdyjbc48231EznPAZ_RVhZOvg-)
+`feature/명현-nefty-dashboard` 브랜치에는 시연에 사용하는 두 모델의 `model.joblib`, `preprocess.json`, `run_info.json`과 테스트 CSV가 들어 있습니다. 새로 복제하거나 브랜치를 업데이트하면 같은 파일을 사용할 수 있습니다. 앱은 실행 ID, 분할 버전, `raw` 전처리와 특성 69개를 확인합니다.
 
 | 실행 모드 | 모델 파일을 둘 위치 | 테스트 CSV를 둘 위치 | 모델 출처 |
 | --- | --- | --- | --- |
-| 공식 기본 모델 · `split_v2` · 70:15:15 | `service/artifacts/` | `service/split_v2_test_demo_sequence.csv` | [승민 0746](https://drive.google.com/drive/folders/1kFePuR_ZaBx3Xfr_9HUNoHqGFGWHYYc_) |
-| 비교 실험 · `split_v3` · 70:10:20 | `service/artifacts/split_v3/` | `service/split_v3_test_replay_sample.csv` | [현우 0753](https://drive.google.com/drive/folders/1SqmEsfoAjjW66o4uRSqE2HCqkwC3jD5p) |
+| `app.py` 기본 · `split_v2` · 70:15:15 | `service/artifacts/` | `service/split_v2_test_demo_sequence.csv` | [승민 0746](https://drive.google.com/drive/folders/1kFePuR_ZaBx3Xfr_9HUNoHqGFGWHYYc_) |
+| `home.py` 기본 · `split_v3` · 70:10:20 | `service/artifacts/split_v3/` | `service/split_v3_test_replay_sample.csv` | [현우 0753](https://drive.google.com/drive/folders/1SqmEsfoAjjW66o4uRSqE2HCqkwC3jD5p) |
 
-쇼핑몰 상황을 시연하려면 서비스 시연 자료의 `nefty_shopping_mall_scenario.csv`를 **Flow CSV**로 선택한 뒤 **업로드한 CSV 불러오기**를 누릅니다. 이 예시는 `split_v2` 검증 데이터에서 구성했습니다.
+쇼핑몰 상황을 시연하려면 `service/nefty_shopping_mall_scenario.csv`를 **Flow CSV**로 선택한 뒤 **업로드한 CSV 불러오기**를 누릅니다. 이 예시는 `split_v2` 검증 데이터에서 구성했습니다.
 
-서비스 ZIP을 받았다면 새 빈 폴더에 풉니다. 압축을 푼 폴더의 루트에는 `service/`와 `src/`가 나란히 있어야 합니다. 그 위치에서 아래 실행 명령을 시작합니다.
+Git에는 서비스 시연용 모델 두 묶음과 소량의 시연 표본을 둡니다. 원본 데이터, 학습 파일과 전체 실험 결과는 [팀 Drive 서비스 시연 자료](https://drive.google.com/drive/folders/1TnsiJbrdyjbc48231EznPAZ_RVhZOvg-) 및 위 학습 실행 폴더에서 관리합니다.
 
 ## 로컬 실행
 
-저장소 루트에서 `service/`로 이동해서 실행합니다. `PYTHONPATH`에 공용 `src/`를 추가하면 `inference.py`가 학습 파이프라인과 같은 `dataset.transform`을 불러옵니다.
+Python 3.12 환경에서 저장소를 준비합니다. 처음 받는 경우 아래 명령을 실행합니다. 이미 같은 브랜치를 받은 경우에는 해당 저장소에서 `git pull --ff-only origin feature/명현-nefty-dashboard`를 실행합니다.
+
+```sh
+git clone --branch "feature/명현-nefty-dashboard" --single-branch https://github.com/gomsik811-png/Nefty.git
+cd Nefty
+```
+
+아래 명령은 저장소 루트에서 시작합니다. 대시보드는 저장소의 공용 `src/dataset.py` 전처리를 불러옵니다.
 
 **Windows PowerShell**
 
+Windows에서는 폴더 경로가 길어도 패키지가 설치되도록 가상 환경을 사용자 앱 데이터 폴더에 만듭니다.
+
 ```powershell
 Set-Location service
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
+$neftyVenv = Join-Path $env:LOCALAPPDATA 'Nefty\dashboard-venv'
+python -m venv $neftyVenv
+$neftyPython = Join-Path $neftyVenv 'Scripts\python.exe'
+& $neftyPython -m pip install -r requirements.txt
 Remove-Item Env:NEFTY_MODEL_PROFILE -ErrorAction SilentlyContinue
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8514
+& $neftyPython -m streamlit run home.py --server.address 127.0.0.1 --server.port 8514
 ```
 
 **macOS/Linux**
@@ -37,27 +47,31 @@ cd service
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 unset NEFTY_MODEL_PROFILE
-PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8514
+.venv/bin/python -m streamlit run home.py --server.address 127.0.0.1 --server.port 8514
 ```
 
-브라우저에서 [로컬 대시보드](http://127.0.0.1:8514/)를 엽니다. 같은 포트를 사용 중이면 실행 명령의 `8514`를 비어 있는 포트로 바꿉니다.
+브라우저에서 [네프티파이](http://127.0.0.1:8514/)를 열고 **관제 대시보드 → 테스트 샘플 불러오기 → 전체 분석**을 선택합니다. `home.py`의 기본 모델은 0753이며, 샘플 99건에서 공격 의심 80건이 표시됩니다. 대시보드를 바로 열려면 `app.py`를 진입점으로 사용합니다. 포트가 사용 중이면 `8514`를 비어 있는 포트로 바꿉니다.
+
+### Streamlit Community Cloud 실행
+
+배포 화면에서 브랜치 `feature/명현-nefty-dashboard`, 진입점 `service/home.py`, Python 3.12를 선택합니다. 입구 파일 옆의 `service/requirements.txt`를 사용합니다. [Streamlit 파일 배치 안내](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/file-organization)
 
 ### 70:10:20 비교 실험 열기
 
-같은 가상 환경에서 `NEFTY_MODEL_PROFILE=split_v3`를 지정하고 앱을 실행합니다. 아래 예시는 8515번 포트를 사용해 기본 화면과 나란히 열 수 있습니다.
+`app.py`에서 0753으로 바로 열려면 같은 가상 환경에서 `NEFTY_MODEL_PROFILE=split_v3`를 지정합니다. `home.py`에도 이 환경 변수를 적용할 수 있으며, `split_v2`를 지정하면 0746으로 열립니다.
 
 **Windows PowerShell**
 
 ```powershell
-$env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
+$neftyPython = Join-Path $env:LOCALAPPDATA 'Nefty\dashboard-venv\Scripts\python.exe'
 $env:NEFTY_MODEL_PROFILE = "split_v3"
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
+& $neftyPython -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
 ```
 
 **macOS/Linux**
 
 ```sh
-NEFTY_MODEL_PROFILE=split_v3 PYTHONPATH="$PWD/../src" .venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
+NEFTY_MODEL_PROFILE=split_v3 .venv/bin/python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8515
 ```
 
 [로컬 비교 화면](http://127.0.0.1:8515/)에서 **테스트 샘플 불러오기**를 누르면 현재 분할의 테스트 샘플이 열립니다.
@@ -79,16 +93,18 @@ NEFTY_MODEL_PROFILE=split_v3 PYTHONPATH="$PWD/../src" .venv/bin/python -m stream
 
 쇼핑몰 시나리오는 공개 UIA-IOT-IDS의 `split_v2` 검증 샘플에서 고른 Flow 60건입니다. 원본 특성과 라벨을 보존하고 시연 순서와 화면 시각을 구성했습니다. 원본 수집 시각은 파일의 `original_capture_timestamp`에서 확인할 수 있습니다. 현재 범위는 CSV 재생과 접속 중 이력 조회입니다.
 
+시연 CSV의 원자료는 Shiyi Zhang, Fabien Sechi, Nadia Saad Noori의 [UIA-IOT-IDS Dataset V2](https://data.mendeley.com/datasets/h23z8f9h3y/2)이며, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)으로 공개되어 있습니다. 네프티 팀은 시연용 행과 모델 특성을 선택하고 공통 라벨과 재생 순서를 추가했습니다.
+
 ## 일괄 처리 시간 다시 측정
 
-`split_v2` 모델 세 파일과 기본 테스트 샘플을 준비한 뒤 `service/`에서 실행합니다. 기본 테스트 샘플을 반복한 100건·1,000건·10,000건 입력을 크기별로 9회 처리하고 중앙값을 JSON으로 출력합니다.
+저장소에 들어 있는 `split_v2` 모델과 기본 테스트 샘플로 `service/`에서 실행합니다. 기본 테스트 샘플을 반복한 100건·1,000건·10,000건 입력을 크기별로 9회 처리하고 중앙값을 JSON으로 출력합니다.
 
 **Windows PowerShell**
 
 ```powershell
-$env:PYTHONPATH = (Resolve-Path -LiteralPath ..\src).Path
+$neftyPython = Join-Path $env:LOCALAPPDATA 'Nefty\dashboard-venv\Scripts\python.exe'
 Remove-Item Env:NEFTY_MODEL_PROFILE -ErrorAction SilentlyContinue
-.\.venv\Scripts\python.exe benchmark.py --sample split_v2_test_demo_sequence.csv
+& $neftyPython benchmark.py --sample split_v2_test_demo_sequence.csv
 ```
 
 **macOS/Linux**

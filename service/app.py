@@ -28,6 +28,10 @@ SCORE_FORMAT = ".6%"
 HISTORY_ROW_HEIGHT = 37
 
 
+def dashboard_model_profile():
+    return get_model_profile(default=st.session_state.get("default_model_profile", "split_v2"))
+
+
 @st.cache_resource
 def load_model(profile):
     return FlowModel.load(
@@ -50,7 +54,7 @@ def advance_replay(count=1):
     if start == stop:
         return
     try:
-        model = load_model(get_model_profile())
+        model = load_model(dashboard_model_profile())
         inference_ms = []
         history = model.predict(flows.iloc[start:stop], inference_ms=inference_ms)
     except (LightGBMError, ValueError) as error:
@@ -464,7 +468,7 @@ def main():
     )
     st.caption("공개 IoT 데이터 기반의 추정 점수입니다. 화면은 분석 결과를 제공하며, 차단·대응은 운영자가 판단합니다.")
     try:
-        profile = get_model_profile()
+        profile = dashboard_model_profile()
         model = load_model(profile)
     except (OSError, ValueError, KeyError) as error:
         st.error(f"LightGBM 모델을 불러올 수 없어요. {error}")

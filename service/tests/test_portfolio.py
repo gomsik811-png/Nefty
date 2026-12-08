@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import unittest
 from pathlib import Path
@@ -240,11 +241,33 @@ class PortfolioPageTests(unittest.TestCase):
                 app = self.run_home()
         self.assertIn("pf_play_demo", {button.key for button in app.button})
 
-    def test_play_button_switches_to_the_dashboard(self):
+    def assert_dashboard_replay(self, run_id, analyzed):
         app = self.run_home()
         app.button(key="pf_play_cover").click().run()
         self.assertFalse(app.exception, app.exception)
-        self.assertNotIn("pf_play_cover", {button.key for button in app.button})
+        self.assertFalse(app.error, app.error)
+        self.assertTrue(any(run_id in caption.value for caption in app.caption))
+
+        sample_button = next(button for button in app.button if button.label == "테스트 샘플 불러오기")
+        sample_button.click().run()
+        analyze_button = next(button for button in app.button if button.label == "전체 분석")
+        analyze_button.click().run()
+
+        self.assertFalse(app.exception, app.exception)
+        self.assertFalse(app.error, app.error)
+        self.assertEqual(app.session_state["cursor"], analyzed)
+        metrics = {metric.label: metric.value for metric in app.metric}
+        self.assertEqual(metrics["분석한 Flow"], f"{analyzed}건")
+        self.assertEqual(metrics["공격 의심"], "80건")
+
+    def test_dashboard_loads_and_analyzes_the_introduction_model_sample(self):
+        with patch.dict(os.environ):
+            os.environ.pop("NEFTY_MODEL_PROFILE", None)
+            self.assert_dashboard_replay("20261204-0753_현우_lgbm_raw", 99)
+
+    def test_dashboard_loads_and_analyzes_the_official_model_sample_when_selected(self):
+        with patch.dict(os.environ, {"NEFTY_MODEL_PROFILE": "split_v2"}):
+            self.assert_dashboard_replay("20261202-0746_승민_lgbm_raw", 100)
 
 
 if __name__ == "__main__":
