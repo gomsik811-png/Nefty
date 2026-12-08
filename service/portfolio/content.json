@@ -1,0 +1,386 @@
+{
+  "version": "2026-12-08",
+  "deck": "발표 자료 v5 (netify_planning_presentation_v5.pptx, 21p)",
+  "service_commit": "417207d",
+  "types": [
+    {"name": "정상", "color": "#8498ae"},
+    {"name": "DDoS", "color": "#5a9ef0"},
+    {"name": "DoS", "color": "#28c4a3"},
+    {"name": "정찰·스캔", "color": "#f0ad5a"},
+    {"name": "Mirai", "color": "#b28bf1"}
+  ],
+  "cover": {
+    "eyebrow": "넷프티 팀 · 2조 · 최종 발표",
+    "brand": "네프티파이",
+    "title": "네트워크 공격 위험을 판단하는 웹 서비스",
+    "lead": "패킷 Flow 통계 69개로 정상과 공격 4종(DDoS · DoS · 정찰·스캔 · Mirai)을 분류하고, 최근 10건의 흐름으로 공격이 진행 중인지 알려 줍니다. 쇼핑몰 운영자와 인프라 관리자의 대응 판단을 돕습니다.",
+    "kpis": [
+      {"value": "0.9882", "label": "Macro F1", "note": "시험 374,287건 · 5개 유형 균형 성능", "source": "[6] 0746 Colab test"},
+      {"value": "0건", "label": "정상 오탐", "note": "정상 242,512건 중 공격으로 본 건수", "source": "[6] 0746 Colab test"},
+      {"value": "4.28 ms", "label": "1건 추론 P95", "note": "전처리 포함 · Colab test 측정", "source": "[6] 0746 Colab test"}
+    ],
+    "disclaimer": "공개 IoT 데이터(UIA-IOT-IDS V2)로 평가한 결과입니다. 화면은 분석 결과를 제공하며, 차단·대응은 운영자가 판단합니다.",
+    "repo_url": "https://github.com/gomsik811-png/Nefty"
+  },
+  "slides": [
+    {
+      "id": "why",
+      "kind": "html",
+      "layout": "background",
+      "chapter": "추진 배경",
+      "deck_pages": "3–4p",
+      "title": "공격은 더 잦아지고, 대부분 10분 안에 끝난다",
+      "lead": "국내 침해사고 신고(KISA)와 글로벌 DDoS 동향(Cloudflare)에서 출발했습니다.",
+      "groups": [
+        {
+          "title": "국내 · KISA 반기별 신고 통계",
+          "stats": [
+            {"value": "+19.5%", "label": "사이버 침해사고 신고 증가", "note": "2025 상반기 1,034건 → 2026 상반기 1,236건", "source": "[1]"},
+            {"value": "30.2%", "label": "전체 신고 중 DDoS 비중", "note": "2024 하반기 13.4% 이후 세 반기 연속 상승", "source": "[1]"}
+          ]
+        },
+        {
+          "title": "글로벌 · Cloudflare 2026년 3분기",
+          "stats": [
+            {"value": "1,820만 건", "label": "3분기 자동 완화 공격", "note": "전년 같은 분기 590만 건 대비 +208% · 시간당 평균 8,226건", "source": "[2]"},
+            {"value": "96%", "label": "10분 안에 끝나는 공격", "note": "네트워크 계층 DDoS 기준", "source": "[2]", "ring": 96}
+          ]
+        }
+      ],
+      "callout": "쇼핑몰은 가용성을 노리는 공격과 할인 행사의 정상 급증을 함께 구분해야 합니다. 사람이 하나씩 볼 수 없는 빈도와 속도이므로 **자동 분류와 빠른 보고**가 필요합니다.",
+      "evidence": {
+        "title": "근거 보기 · 업종과 공격 규모",
+        "items": [
+          "**도매·소매업** 침해사고 신고 132건 → 170건(+28.8%), 같은 기간 DDoS 신고 +56.7% [1]",
+          "**공격 규모** 1Gbps 미만의 작은 공격이 98%, 1Tbps 초과 대형 공격은 251건(2분기 805건) [2]",
+          "대부분의 공격은 분석가가 경보를 보기 훨씬 전에 끝납니다. [2]",
+          "KISA 통계는 신고 건수 기준이며 실제 발생 전체가 아닙니다."
+        ]
+      },
+      "source": "[1] 과기정통부·KISA, 2026년 상반기 사이버 위협 동향 보고서 · [2] Cloudflare DDoS Threat Report, 2025년·2026년 3분기"
+    },
+    {
+      "id": "goals",
+      "kind": "html",
+      "layout": "goals",
+      "chapter": "개발 목표",
+      "deck_pages": "5–8p",
+      "title": "세 가지 목표를 세우고, 결과로 확인했다",
+      "lead": "기획 단계에서 정한 목표와 지표 그대로 시험 데이터와 서비스의 결과를 적었습니다.",
+      "goals": [
+        {
+          "name": "정확성", "name_en": "Accuracy",
+          "goal": "정상 트래픽 오탐 최소화",
+          "why": "할인 행사로 정상 트래픽이 몰려도 공격으로 오인하지 않아야 합니다.",
+          "metric": "FPR · Attack Recall · Macro F1",
+          "result": {"value": "0건", "label": "정상 오탐 (FPR 0.00%)", "note": "공격 놓침 0건 · Macro F1 0.9882", "source": "[6] 0746 Colab test"}
+        },
+        {
+          "name": "신속성", "name_en": "Timeliness",
+          "goal": "탐지부터 보고까지 빠르게",
+          "why": "10분 안에 끝나는 공격도 놓치지 않게 바로 보고해야 합니다.",
+          "metric": "P95 지연 · E2E 지연 · 처리량",
+          "result": {"value": "4.28 ms", "label": "1건 추론 P95 (Colab test)", "note": "로컬 서비스 1건 P95 3.30 ms · 10,000건 일괄 처리 179.38 ms", "source": "[6] 0746 Colab test · 서비스 로컬 측정"},
+          "pending": "입력부터 화면 표시까지의 E2E 지연은 발표 PC에서 측정할 예정입니다."
+        },
+        {
+          "name": "활용성", "name_en": "Usability",
+          "goal": "판단 근거를 함께 제공",
+          "why": "경보의 개수가 아니라 운영자가 바로 판단할 근거를 주어야 합니다.",
+          "metric": "유형 일치 · 위험도 표시 · 이해도",
+          "result": {"value": "3단계 + 구간", "label": "레코드 3단계 판정과 구간 상태", "note": "대표 유형 · 지속시간 · 추이 그래프 3종 · Flow 상세", "source": "서비스 코드 417207d"}
+        }
+      ],
+      "evidence": {
+        "title": "근거 보기 · 지표를 고른 이유와 측정 범위",
+        "items": [
+          "**정확도만 보지 않는 이유** 분석 대상의 64.8%가 정상이라 모든 입력을 정상으로 예측해도 Accuracy가 약 65%입니다.",
+          "**모델 선정 3단계** ① 기준 모델보다 정상 오탐률이 늘거나 공격 탐지율이 줄면 탈락 → ② Macro F1 순위 → ③ 0.5%p 이내 동점이면 FPR → P95 추론시간 → 단순한 모델 순.",
+          "**측정 범위** Colab P95는 전처리 포함 모델 추론(시험 데이터), 서비스 P95는 입력 변환·추론·결과 구성(로컬 PC, 시연 표본 100건)입니다. 환경이 달라 직접 비교하지 않습니다."
+        ]
+      },
+      "source": "[5] 넷프티 팀, 기획안 v0.2 · 평가 기준 결정 기록 · [6] 학습 결과 보고서 0746 · 서비스 구현 기능 명세(로컬 통합 검증)"
+    },
+    {
+      "id": "data",
+      "kind": "html",
+      "layout": "data",
+      "chapter": "데이터",
+      "deck_pages": "9–10·12p",
+      "title": "원본 363만 건에서 학습 데이터 175만 건까지",
+      "lead": "University of Agder 물리 IoT 테스트베드에서 수집한 UIA-IOT-IDS Dataset V2(2026년 10월 공개)를 썼습니다. 수치는 Colab 실행 기록 기준입니다.",
+      "steps": [
+        {"value": "3,637,408행", "label": "원본 통합", "note": "Original CSV 75개를 하나로 합침", "source": "[3] · [6] 0746", "share": 100},
+        {"value": "2,495,626행", "label": "분류 대상 선택", "note": "정상 + 공격 4종, 나머지 5개 그룹 제외", "source": "[6] 0746", "share": 68.6},
+        {"value": "특성 69개", "label": "컬럼 정리", "note": "시각·IP·포트 등 메타 컬럼 5개 제외", "source": "[6] 0746"},
+        {"value": "70 : 15 : 15", "label": "데이터 분할 (split_v2)", "note": "학습 1,747,183 · 검증 374,156 · 시험 374,287", "source": "[6] 0746", "share": 48.0},
+        {"value": "115.7초", "label": "LightGBM 학습", "note": "기본 하이퍼파라미터 · 원본 특성 그대로(raw)", "source": "[6] 0746"}
+      ],
+      "composition_title": "클래스 구성 (2,495,626행)",
+      "composition": [
+        {"type": "정상", "share": 64.8},
+        {"type": "DDoS", "share": 13.7},
+        {"type": "DoS", "share": 7.4},
+        {"type": "정찰·스캔", "share": 7.3},
+        {"type": "Mirai", "share": 6.8}
+      ],
+      "composition_source": "[6] 0746",
+      "evidence": {
+        "title": "근거 보기 · 왜 이 데이터인가",
+        "table": {
+          "head": ["서비스가 풀 문제", "데이터에 필요한 것", "UIA-IOT-IDS V2가 주는 것"],
+          "rows": [
+            ["DDoS 신고 비중 30.2% [1]", "가용성 공격 라벨", "DDoS · DoS · 정찰·스캔 · Mirai 세부 유형 라벨"],
+            ["할인 행사 정상 급증을 공격과 구분", "충분한 정상 트래픽", "정상 161.7만 행 (분석 대상의 64.8%)"],
+            ["공격 96%가 10분 안에 끝남 [2]", "가볍고 바로 추론되는 입력", "양방향 Flow 통계 69개 (패킷 원본 불필요)"],
+            ["유형·확률을 대시보드에 표시", "공격 유형까지 구분된 라벨", "공격 9개 그룹 중 목표와 직결된 4개 사용"]
+          ]
+        },
+        "items": [
+          "**제외한 그룹** BruteForce·Spoofing(Flow 하나의 통계로 판단하기 어려움), False Data Injection(센서 값 조작), Backdoor·Web-Based(행 수가 적거나 이번 범위 밖)",
+          "**한계** 정상의 97%가 IoT 센서 트래픽이라 실제 쇼핑몰 트래픽에 대한 성능은 별도 검증이 필요합니다."
+        ]
+      },
+      "source": "[3] Mendeley Data, UIA-IOT-IDS Dataset V2 · [6] 학습 결과 보고서 20261202-0746_승민_lgbm_raw"
+    },
+    {
+      "id": "prep",
+      "kind": "html",
+      "layout": "decisions",
+      "chapter": "전처리",
+      "deck_pages": "13p",
+      "title": "원본 분포는 지키고, 중복은 한 분할에 묶었다",
+      "lead": "결측·무한값은 0행, 정상 센서 파일의 1/3은 완전 중복이었습니다. 이 점검 결과로 정했습니다.",
+      "decisions": [
+        {"title": "메타 컬럼 제외", "detail": "시각·IP·포트는 수집 환경을 외우는 누수 위험입니다. 클래스와 1:1로 대응하는 숫자 컬럼도 자동 점검 → 0개.", "rejected": ""},
+        {"title": "중복은 묶어서 분할", "detail": "완전 중복 521,163행은 모두 정상. 특성 69개가 같은 행을 한 그룹으로 묶어 분할 간 겹침 0, 라벨 충돌 0.", "rejected": "중복 삭제: 정상 비중 64.8% → 55.5%로 원본 분포가 바뀜"},
+        {"title": "그룹 단위 층화 70:15:15", "detail": "분할별 정상 비율 64.80 / 64.78 / 64.79%로 원본과 같습니다.", "rejected": "수집 기간·파일 단위: 비율 쏠림(학습 정상 40%, 검증 70%)"},
+        {"title": "raw 그대로 사용", "detail": "결측·문자·inf 0행이고 트리 모델은 스케일링이 필요 없습니다.", "rejected": "baseline(중앙값 대체·상수 제거): 성능 같고 1건 추론 4–8배 느림"},
+        {"title": "샘플링 없음", "detail": "최대 불균형 9.6배, 가장 적은 클래스도 17만 행입니다.", "rejected": "클래스 가중치: 오류는 그대로, DoS ↔ DDoS 방향만 바뀜"}
+      ],
+      "callout": "**공통 규칙** 전처리 상태는 학습 데이터로만 계산해 모델과 함께 저장(preprocess.json)하고, 학습·평가·서비스가 같은 transform 함수를 씁니다.",
+      "source": "[5] 넷프티 팀, 데이터 보고서 §4·§5 · 평가 기준 결정 기록 §2 · [6] 학습 결과 보고서 0746(분할 검증), 0501(baseline)"
+    },
+    {
+      "id": "model",
+      "kind": "html",
+      "layout": "models",
+      "chapter": "모델 선정",
+      "deck_pages": "11·15p",
+      "title": "같은 규칙으로 비교해 LightGBM × raw를 골랐다",
+      "lead": "같은 split_v2 검증 데이터(374,156건)에서 모델 2종 × 전처리 2종을 3단계 규칙으로 비교했습니다.",
+      "columns": ["후보 (검증)", "Macro F1", "정상 오탐", "1건 P95"],
+      "candidates": [
+        {"name": "LightGBM × raw", "tag": "최종", "f1": "0.9882", "false_positive": "0건", "p95": "3.5 ms", "f1_bar": 0.9882},
+        {"name": "LightGBM × baseline", "tag": "", "f1": "0.9882", "false_positive": "0건", "p95": "16.0 ms", "f1_bar": 0.9882},
+        {"name": "Decision Tree × raw", "tag": "기준", "f1": "0.9826", "false_positive": "1건", "p95": "4.0 ms", "f1_bar": 0.9826},
+        {"name": "Decision Tree × baseline", "tag": "", "f1": "0.9825", "false_positive": "1건", "p95": "19.8 ms", "f1_bar": 0.9825}
+      ],
+      "table_note": "공격 놓침은 모든 후보 0건 · baseline = 중앙값 대체 + 상수 컬럼 제거",
+      "rules": [
+        {"step": "① 관문", "result": "후보 4종 모두 통과", "detail": "기준(DT × raw)의 정상 오탐 1건·놓침 0건보다 나빠진 후보가 없습니다."},
+        {"step": "② 순위", "result": "LightGBM 0.9882가 1위", "detail": "DT는 0.56%p 차이로 동점 범위(0.5%p) 밖입니다."},
+        {"step": "③ 동점 처리", "result": "raw가 4배 이상 빠름", "detail": "baseline과 점수·오탐이 같아 P95 추론시간으로 골랐습니다."}
+      ],
+      "evidence": {
+        "title": "근거 보기 · 트리 모델을 후보로 고른 선행 연구",
+        "items": [
+          "**Giryes 외 (2024)** 트리 기반 그래디언트 부스팅이 CNN·LSTM 등 딥러닝과 같거나 우수. CICDDoS2019 정확도 0.9998, 첫 2패킷만 써도 0.9998 [4]",
+          "**Rajper 외 (2026)** 분류기 비교에서 Decision Tree 99.98%로 Random Forest 99.99%와 대등하고, 학습·예측이 빠르고 가벼움 [7]",
+          "그래서 Decision Tree를 경량 비교 모델로, LightGBM을 정밀 분류 모델로 두었습니다. 선행 연구 수치는 근거로만 쓰고 목표치로 쓰지 않았습니다."
+        ]
+      },
+      "source": "[6] 학습 결과 보고서 0746·0724(LGBM raw), 0501(LGBM baseline), 0751(DT raw), 0038(DT baseline) · [4] Giryes 외 (2024) · [7] Rajper 외 (2026)"
+    },
+    {
+      "id": "perf",
+      "kind": "html",
+      "layout": "performance",
+      "chapter": "성능",
+      "deck_pages": "14p",
+      "title": "시험 데이터에서 정상 오탐 0건, 공격 놓침 0건",
+      "lead": "test 374,287건 · LightGBM × raw · split_v2 · 모델 선정 후 한 번만 평가한 결과입니다.",
+      "headline": [
+        {"value": "0.9882", "label": "Macro F1", "note": "5개 클래스 균형 성능", "source": "[6] 0746 Colab test"},
+        {"value": "0.00%", "label": "정상 오탐률 (FPR)", "note": "정상 242,512건 중 0건", "source": "[6] 0746 Colab test"},
+        {"value": "100.00%", "label": "공격 탐지율", "note": "공격을 정상으로 놓친 0건", "source": "[6] 0746 Colab test"},
+        {"value": "0.9943", "label": "Accuracy (참고)", "note": "정상 비중이 커 단독 판단 불가", "source": "[6] 0746 Colab test"}
+      ],
+      "recall_title": "유형별 재현율",
+      "recall": [
+        {"type": "정상", "value": 100.00},
+        {"type": "DDoS", "value": 98.78},
+        {"type": "DoS", "value": 94.74},
+        {"type": "정찰·스캔", "value": 99.90},
+        {"type": "Mirai", "value": 100.00}
+      ],
+      "errors": {
+        "title": "오분류 2,115건 중 98%가 DoS ↔ DDoS",
+        "total": 2115,
+        "parts": [
+          {"label": "DoS → DDoS", "count": 1464, "color": "#28c4a3"},
+          {"label": "DDoS → DoS", "count": 612, "color": "#5a9ef0"},
+          {"label": "그 외", "count": 39, "color": "#8597ab"}
+        ],
+        "note": "그 외 39건: 정찰·스캔 → DDoS 24 · DDoS → 정찰·스캔 10 · 기타 5"
+      },
+      "speed_title": "추론 성능 (전처리 포함)",
+      "speed": [
+        {"value": "3.30 ms", "label": "1건 평균", "source": "[6] 0746 Colab test"},
+        {"value": "4.28 ms", "label": "1건 P95", "source": "[6] 0746 Colab test"},
+        {"value": "41,209건/초", "label": "256건 묶음 처리량", "source": "[6] 0746 Colab test"},
+        {"value": "115.7초", "label": "학습 시간", "source": "[6] 0746 Colab"}
+      ],
+      "evidence": {
+        "title": "근거 보기 · 추가 검증과 서비스 처리 시간",
+        "items": [
+          "**70:10:20 추가 검증** (split_v3, 실행 0753) 시험 498,950건에서 Macro F1 0.9880, 정상 오탐 0 / 323,249, 공격 놓침 0 / 175,701. 학습 데이터는 같고 시험 세트를 키웠을 때도 성능이 거의 같았습니다.",
+          "**서비스 일괄 처리** (로컬, Windows 11 · i5-1334U) 100건 16.96 ms · 1,000건 29.45 ms · 10,000건 179.38 ms(초당 55,747.8건). CSV 읽기·검증부터 판정·집계까지 포함, 업로드와 화면 표시는 제외.",
+          "**확률 품질** 시험 Log Loss 0.017로 예측 확률이 실제 비율과 잘 맞습니다."
+        ]
+      },
+      "source": "[6] 학습 결과 보고서 20261202-0746_승민_lgbm_raw (test 평가 2026-12-04) · 20261204-0753_현우_lgbm_raw · 서비스 구현 기능 명세(일괄 처리 참고 측정)"
+    },
+    {
+      "id": "io",
+      "kind": "html",
+      "layout": "io",
+      "chapter": "입출력",
+      "deck_pages": "16p",
+      "title": "입력은 Flow 통계, 출력은 유형 · 확률 · 위험 단계",
+      "lead": "데이터 → 모델 → 서비스로 이어지는 입출력을 먼저 고정하고, 모델과 서비스는 이 기준으로 따로 개발했습니다.",
+      "steps": [
+        {"step": "① 입력", "unit": "Flow 1건", "title": "통계 특성 69개", "points": ["규모·크기·시간 간격·프로토콜·TCP 플래그·방향별 통계", "재생 순번·시각·실제 유형은 함께 와도 모델 입력에서 제외"], "why": "패킷보다 가벼워 바로 추론하고, IP·포트·시각은 누수라 제외합니다."},
+        {"step": "② 모델 출력", "unit": "Flow 1건당", "title": "예측 유형 + 확률 5개", "points": ["5개 클래스 중 1개와 클래스별 확률(합 1.0)", "모델 묶음 = 모델 + 전처리 명세 + 실행 정보"], "why": "운영자에게 공격 유형까지 보여 주고, 파일 3개 교체로 모델을 바꿉니다."},
+        {"step": "③ 서비스 출력", "unit": "레코드 + 구간", "title": "위험 단계와 구간 상태", "points": ["공격 점수 = 1 − 정상 확률", "공격 의심 ≥70% · 주의 ≥40% · 정상 후보", "최근 10건 중 공격 의심 50%(임시) 이상이면 공격 진행 중"], "why": "한 건의 오탐에 경보가 흔들리지 않게 구간으로 판단합니다."}
+      ],
+      "evidence": {
+        "title": "근거 보기 · 기준값",
+        "items": [
+          "평가(EXP-05)의 공격 의심 기준은 0.5, 서비스 기본값은 70%입니다. 검증 데이터에서 정상 점수는 모두 0.01 미만, 공격 점수는 모두 0.9 이상이라 두 기준의 결과가 같습니다.",
+          "이미 관측된 Flow를 분류하며 미래 시점 예측은 하지 않습니다."
+        ]
+      },
+      "source": "[5] 넷프티 팀, 입출력 스키마 v1 · 기능 명세 v0.3 · [6] 학습 결과 보고서 0746 (EXP-05 임계값)"
+    },
+    {
+      "id": "arch",
+      "kind": "image",
+      "layout": "architecture",
+      "chapter": "시스템 구성",
+      "deck_pages": "17p",
+      "title": "운영 흐름 6단계 중 3–6단계를 이번에 구현했다",
+      "lead": "③ 2차 전처리 → ④ 모델 추론 → ⑤ 위험 판정 → ⑥ 대시보드가 이번 시연 범위입니다. ① 패킷 DB와 ② Flow 추출, 결과 DB(PostgreSQL)는 운영 확장 설계입니다.",
+      "image_caption": "네프티파이 시스템 구성도 (팀 draw.io) · 이미지를 누르면 크게 볼 수 있습니다.",
+      "source": "[5] 넷프티 팀, 네프티파이 시스템 구성도 (draw.io) · 기능 명세 v0.3"
+    },
+    {
+      "id": "features",
+      "kind": "html",
+      "layout": "features",
+      "chapter": "구현 기능",
+      "deck_pages": "18p",
+      "title": "재생부터 판정 · 기록까지 한 화면에서 확인한다",
+      "lead": "관제 대시보드에 구현한 기능입니다. 서비스 코드 417207d 기준으로 다시 확인했습니다.",
+      "areas": [
+        {"name": "데이터 입력", "items": ["자동 재생(1초 1건) · 다음 Flow · 전체 분석", "테스트 샘플 · CSV 업로드 · 대체 업로드", "특성 69개 · 숫자 형식 · 재생 순번 검증", "메타 정보(시각·IP·대상 서버) 분리"]},
+        {"name": "위험 예측", "items": ["모델 묶음 로드 · 실행 ID와 분할 확인", "다섯 유형 점수와 공격 점수", "단건 · 묶음 추론과 처리 시간 기록"]},
+        {"name": "위험 판단", "items": ["레코드 3단계 (의심 ≥70% · 주의 ≥40%)", "기준 슬라이더와 70% 기준 판정 비교", "구간 상태 · 대표 유형 · 평균 공격 점수 · 지속시간"]},
+        {"name": "화면 · 기록", "items": ["상태 배너 · 요약 지표 · 추이 그래프 3종", "Flow 상세 · 처리 성능 · 정답 비교", "분석 이력 · CSV 다운로드"]}
+      ],
+      "stack": [
+        {"name": "서비스", "items": ["Python 3", "Streamlit 1.67", "Altair", "pandas 2.2.3", "NumPy"]},
+        {"name": "모델 · 추론", "items": ["LightGBM 4.6.0", "scikit-learn 1.6.1", "joblib"]},
+        {"name": "학습 · 협업", "items": ["Google Colab", "Google Drive", "GitHub"]}
+      ],
+      "scope": "예측 정보 제공까지 구현했습니다. 차단·자동 대응·외부 알림은 하지 않고, 경보는 대시보드에만 표시합니다.",
+      "source": "서비스 구현 기능 명세 (service/FUNC_SPEC_IMPLEMENTED.md) · 서비스 코드 417207d · [5] 기능 명세 v0.3"
+    },
+    {
+      "id": "demo",
+      "kind": "demo",
+      "layout": "demo",
+      "chapter": "시연",
+      "deck_pages": "서비스 시연",
+      "fallback_title": "쇼핑몰 시나리오를 관제 대시보드에서 재생한다",
+      "lead": "split_v2 검증 데이터에서 고른 Flow 60건으로 쇼핑몰 상황을 구성해 관제 대시보드에서 재생한 결과입니다.",
+      "player_note": "아래 재생은 기록된 구간 상태 변화만 다시 보여 줍니다. 실제 추론과 판정은 관제 대시보드에서 재생합니다.",
+      "cta_note": "관제 대시보드 사이드바에서 nefty_shopping_mall_scenario.csv를 Flow CSV로 고르고 **업로드한 CSV 불러오기**를 누릅니다.",
+      "missing": "시연 요약 파일(portfolio/demo_summary.json)이 없어 결과를 표시하지 않습니다. 관제 대시보드에서 직접 재생해 주세요.",
+      "evidence": {
+        "title": "근거 보기 · 기본 시험 샘플 100건",
+        "items": [
+          "정상과 공격 4종 각 20건을 정상 7 · 공격 40 · 정상 6 · 공격 40 · 정상 7건 순으로 재생했습니다.",
+          "공격 의심 80건, 유형 일치 98건 (DoS 2건을 DDoS로 예측)",
+          "상태 전환: #1 정상 → #12 공격 진행 중 → #53 정상 → #58 공격 진행 중 → #99 정상"
+        ]
+      },
+      "source": "서비스 구현 기능 명세 · 로컬 통합 검증 (모델 0746, split_v2)"
+    },
+    {
+      "id": "limits",
+      "kind": "html",
+      "layout": "limits",
+      "chapter": "한계와 다음 단계",
+      "deck_pages": "15p · 기능 명세 §3.3",
+      "title": "공개 데이터에서 검증했고, 운영 환경 검증이 남았다",
+      "lead": "결과를 그대로 쓰기 전에 확인해야 할 점과 다음에 할 일입니다.",
+      "limits": [
+        "DoS와 DDoS를 서로 혼동합니다 (오분류의 98%).",
+        "단일 IoT 테스트베드 데이터라 쇼핑몰 트래픽 성능은 검증하지 않았습니다.",
+        "구간 기준 50%는 임시값이고 위험도 산식은 정하지 않았습니다.",
+        "입력부터 화면까지의 E2E 지연은 아직 재지 않았습니다."
+      ],
+      "next": [
+        "DoS · DDoS 혼동 개선 실험 (방향 파생 특성)",
+        "파일·세션 단위 일반화 재확인",
+        "운영 트래픽에서 같은 69개 특성을 만들어 재검증",
+        "운영 확장: 패킷 → Flow 추출 → 수 초 단위 묶음 추론 → 결과 DB(PostgreSQL)"
+      ],
+      "evidence": {
+        "title": "근거 보기 · 운영 확장 설계 가정",
+        "items": [
+          "① 트래픽·패킷 DB와 ② Flow 추출(패킷 → 양방향 Flow 통계 69개), 결과 DB는 설계 가정이며 이번에 구현하지 않았습니다.",
+          "지금은 재생 CSV가 Flow 특성 테이블을, 접속 세션 이력과 CSV 다운로드가 결과 DB를 대신합니다."
+        ]
+      },
+      "source": "[5] 모델 선정 기록 (발표 15p 다음 단계) · 기능 명세 v0.3 §3.3·§8"
+    },
+    {
+      "id": "team",
+      "kind": "html",
+      "layout": "team",
+      "chapter": "팀",
+      "deck_pages": "19–20p",
+      "title": "네 명이 기획 · 데이터 · 모델 · 서비스를 나눠 맡았다",
+      "lead": "WBS v3 기준 10영업일(2026.11.26–12.11) 동안 분류 모델과 웹 시연을 검증했습니다.",
+      "members": [
+        {"name": "이수성", "role": "기획", "work": "개발 범위·평가 기준 정의, 모델·서비스 입출력 기준 정리", "wbs": "주담당 1.1–1.3 · 부담당 3.1–3.3"},
+        {"name": "김승민", "role": "데이터", "work": "데이터 탐색, 클래스 매핑, 학습·검증·시험 데이터 구성", "wbs": "주담당 2.1–2.3 · 부담당 4.1–4.3"},
+        {"name": "류현우", "role": "모델", "work": "Decision Tree·LightGBM 비교, 최종 모델 평가 및 인계", "wbs": "주담당 3.1–3.3 · 부담당 1.1–1.3"},
+        {"name": "김명현", "role": "서비스", "work": "Flow 재생, 위험 정보 대시보드 구현, 최종 모델 연동", "wbs": "주담당 4.1–4.3 · 부담당 2.1–2.3"}
+      ],
+      "shared": "공동 업무: 통합 테스트, 결과보고서, 발표 및 시연 (WBS 5.1–5.3, 전원)",
+      "source": "[5] 넷프티 팀, 네프티파이 WBS v3 (요약)"
+    },
+    {
+      "id": "refs",
+      "kind": "html",
+      "layout": "refs",
+      "chapter": "참고문헌",
+      "deck_pages": "21p",
+      "title": "참고문헌",
+      "lead": "",
+      "refs": [
+        {"id": "[1]", "author": "과학기술정보통신부·한국인터넷진흥원 (2026)", "title": "사이버 위협 동향 보고서(2026년 상반기) · 국내 침해사고 및 DDoS 신고 통계", "links": [{"label": "원문", "url": "https://www.krcert.or.kr/kr/bbs/view.do?bbsId=B0000127&menuNo=205021&nttId=72145&pageIndex=1"}]},
+        {"id": "[2]", "author": "Cloudflare (2025, 2026)", "title": "DDoS Threat Report, 각 연도 3분기 · 네트워크 계층 공격 완화 건수 및 지속시간", "links": [{"label": "2025 원문", "url": "https://blog.cloudflare.com/ddos-threat-report-2025-q3/"}, {"label": "2026 원문", "url": "https://blog.cloudflare.com/ddos-threat-report-2026-q3/"}]},
+        {"id": "[3]", "author": "Zhang, Sechi & Noori (2026)", "title": "UIA-IOT-IDS dataset, Version 2 · Mendeley Data · DOI 10.17632/h23z8f9h3y.2", "links": [{"label": "원문", "url": "https://data.mendeley.com/datasets/h23z8f9h3y/2"}]},
+        {"id": "[4]", "author": "Giryes, Shafir & Wool (2024)", "title": "A Flow is a Stream of Packets: A Stream-Structured Data Approach for DDoS Detection · arXiv:2405.07232", "links": [{"label": "원문", "url": "https://arxiv.org/abs/2405.07232"}]},
+        {"id": "[5]", "author": "넷프티 팀 (2026)", "title": "기획안 v0.2 · WBS v3 (요약) · 평가 기준·모델 선정 기록 · 데이터 보고서 · 입출력 스키마 v1 · 기능 명세 v0.3 · 시스템 구성도 v2", "links": []},
+        {"id": "[6]", "author": "넷프티 팀 (2026)", "title": "학습 결과 보고서 (Colab) · 0533 (split_v1) · 0746·0724 lgbm_raw · 0501 lgbm_baseline · 0751 dt_raw · 0038 dt_baseline · 0753 lgbm_raw (split_v3)", "links": []},
+        {"id": "[7]", "author": "Rajper 외 (2026)", "title": "An efficient three-tier defense mechanism for mitigation of DDoS attack with port connection analysis in SDN · Sci. Rep. 16:3510", "links": [{"label": "원문", "url": "https://doi.org/10.1038/s41598-025-33463-z"}]}
+      ],
+      "source": "발표 자료 v5 21p"
+    }
+  ]
+}
