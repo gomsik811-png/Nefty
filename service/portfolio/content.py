@@ -1,4 +1,4 @@
-"""Read the project introduction content and the recorded replay summary.
+"""Read the project introduction content, the recorded replay summary and the feature correlation.
 
 This module uses only the standard library so the introduction page opens
 without the model files, the demo CSV or the shared ``src`` package.
@@ -10,6 +10,7 @@ from pathlib import Path
 PORTFOLIO_ROOT = Path(__file__).resolve().parent
 CONTENT_PATH = PORTFOLIO_ROOT / "content.json"
 DEMO_SUMMARY_PATH = PORTFOLIO_ROOT / "demo_summary.json"
+FEATURE_CORRELATION_PATH = PORTFOLIO_ROOT / "feature_correlation.json"
 ARCHITECTURE_PATH = PORTFOLIO_ROOT / "architecture.png"
 STYLE_PATH = PORTFOLIO_ROOT / "portfolio.css"
 
@@ -65,6 +66,43 @@ def load_demo_summary(path: Path | None = None) -> dict | None:
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return summary
+
+
+def validate_feature_correlation(result: dict) -> None:
+    """Raise ValueError when the Colab correlation output cannot fill the key-columns slide."""
+    if not isinstance(result["source"], str) or not result["source"]:
+        raise ValueError("source는 비어 있지 않은 문자열이어야 해요.")
+    if not isinstance(result["rows"], int) or result["rows"] < 1:
+        raise ValueError("rows는 1 이상의 정수여야 해요.")
+    classes = result["classes"]
+    features = result["features"]
+    if not features:
+        raise ValueError("features가 비어 있어요.")
+    for row in features:
+        if not isinstance(row["feature"], str):
+            raise ValueError("feature 이름은 문자열이어야 해요.")
+        for key in ("eta", "r_attack"):
+            value = row[key]
+            if value is not None and not (isinstance(value, (int, float)) and -1 <= value <= 1):
+                raise ValueError(f"{key}는 -1 이상 1 이하의 수이거나 null이어야 해요.")
+        if set(row["by_type"]) != set(classes):
+            raise ValueError("by_type에는 classes의 유형이 모두 있어야 해요.")
+
+
+def load_feature_correlation(path: Path | None = None) -> dict | None:
+    """Return the Colab correlation output, or None when it is missing or malformed."""
+    try:
+        result = json.loads((path or FEATURE_CORRELATION_PATH).read_text(encoding="utf-8"))
+        validate_feature_correlation(result)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return result
+
+
+def top_features(result: dict, count: int) -> list[dict]:
+    """Return the strongest features by eta, skipping constant columns."""
+    ranked = [row for row in result["features"] if row["eta"] is not None]
+    return sorted(ranked, key=lambda row: row["eta"], reverse=True)[:count]
 
 
 def state_timeline(summary: dict) -> list[str]:

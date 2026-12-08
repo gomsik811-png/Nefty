@@ -7,7 +7,9 @@ reads only portfolio/ files, so it opens without the model or the demo CSV.
 import streamlit as st
 
 from portfolio import slides
-from portfolio.content import ARCHITECTURE_PATH, STYLE_PATH, load_content, load_demo_summary
+from portfolio.content import (
+    ARCHITECTURE_PATH, STYLE_PATH, load_content, load_demo_summary, load_feature_correlation,
+)
 
 DASHBOARD_PAGE = "app.py"
 PLAYER_HEIGHT = 252
@@ -51,6 +53,7 @@ def main() -> None:
     st.html(STYLE_PATH)
     content = load_content()
     summary = load_demo_summary()
+    correlation = load_feature_correlation()
     total = len(content["slides"])
 
     st.html(slides.dot_nav_html(content))
@@ -62,7 +65,7 @@ def main() -> None:
             elif slide["kind"] == "demo":
                 render_demo(number, total, slide, summary)
             else:
-                st.html(slides.slide_html(number, total, slide, content))
+                st.html(slides.slide_html(number, total, slide, content, correlation))
 
 
 if __name__ == "__main__":

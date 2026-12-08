@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
@@ -13,9 +14,25 @@ from inference import CLASS_NAMES
 from portfolio import slides
 from portfolio.build_demo_summary import summarize_replay
 from portfolio.content import (
-    ATTACK_STATE, NORMAL_STATE, STYLE_PATH, WARMUP_STATE, load_content, load_demo_summary, state_segments,
-    transition_text,
+    ATTACK_STATE, NORMAL_STATE, STYLE_PATH, WARMUP_STATE, load_content, load_demo_summary,
+    load_feature_correlation, state_segments, top_features, transition_text,
 )
+from portfolio.feature_correlation import CLASSES, correlation_table
+from portfolio.make_colab_notebook import MODULE_PATH, NOTEBOOK_PATH, build_notebook
+
+
+def synthetic_correlation():
+    """A small labelled frame where one column follows the type and one is constant."""
+    labels = np.repeat(np.arange(5), 40)
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame({
+        "syn_flag_number": labels * 10.0 + rng.normal(0, 0.1, len(labels)),
+        "Rate": rng.normal(0, 1, len(labels)),
+        "Telnet": np.zeros(len(labels)),
+        "total_bwd_packets": np.where(labels == 0, 5.0, 0.0) + rng.normal(0, 0.1, len(labels)),
+        "IAT": np.where(labels == 2, np.inf, rng.normal(0, 1, len(labels))),
+    })
+    return frame, labels
 
 
 def displayed_stats(node):
@@ -65,6 +82,73 @@ class PortfolioContentTests(unittest.TestCase):
 
     def test_text_is_escaped_and_only_bold_markup_is_kept(self):
         self.assertEqual(slides.rich("<i>**굵게**</i>"), "&lt;i&gt;<b>굵게</b>&lt;/i&gt;")
+
+
+class KeyColumnsTests(unittest.TestCase):
+    def setUp(self):
+        self.content = load_content()
+        self.slide = next(slide for slide in self.content["slides"] if slide["id"] == "columns")
+
+    def test_areas_cover_the_69_model_features_with_a_note_each(self):
+        columns = [column for area in self.slide["areas"] for column in area["columns"]]
+        self.assertEqual(len(columns), 69)
+        self.assertEqual(len(set(columns)), 69)
+        self.assertEqual(set(self.slide["feature_notes"]), set(columns))
+
+    def test_correlation_table_ranks_the_type_column_first_and_skips_constants(self):
+        frame, labels = synthetic_correlation()
+        rows = correlation_table(frame, labels, CLASSES)
+        by_name = {row["feature"]: row for row in rows}
+        self.assertEqual(rows[0]["feature"], "syn_flag_number")
+        self.assertGreater(rows[0]["eta"], 0.99)
+        self.assertIsNone(by_name["Telnet"]["eta"])
+        self.assertEqual(rows[-1]["feature"], "Telnet")
+        self.assertLess(by_name["total_bwd_packets"]["r_attack"], -0.9)
+        self.assertGreater(by_name["total_bwd_packets"]["by_type"]["Normal"], 0.9)
+        self.assertEqual(by_name["IAT"]["rows"], 160)
+
+    def test_slide_shows_pending_notice_then_top_five_from_colab_output(self):
+        number, total = 4, len(self.content["slides"])
+        pending = slides.slide_html(number, total, self.slide, self.content)
+        self.assertIn(slides.text(self.slide["pending"]), pending)
+
+        frame, labels = synthetic_correlation()
+        result = {"source": "Colab 실행 (테스트)", "rows": len(labels), "classes": CLASSES, "metric": "eta",
+                  "features": correlation_table(frame, labels, CLASSES)}
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "feature_correlation.json"
+            path.write_text(json.dumps(result), encoding="utf-8")
+            loaded = load_feature_correlation(path)
+        html = slides.slide_html(number, total, self.slide, self.content, loaded)
+        self.assertNotIn(slides.text(self.slide["pending"]), html)
+        self.assertIn("<code>syn_flag_number</code>", html)
+        self.assertIn(slides.text(self.slide["feature_notes"]["syn_flag_number"]), html)
+        self.assertIn("Colab 실행 (테스트)", html)
+        self.assertEqual([row["feature"] for row in top_features(loaded, 5)][0], "syn_flag_number")
+        self.assertNotIn("Telnet", [row["feature"] for row in top_features(loaded, 5)])
+
+    def test_committed_colab_output_backs_the_result_title_and_notes(self):
+        result = load_feature_correlation()
+        self.assertIsNotNone(result)
+        self.assertEqual((result["split_version"], result["rows"], len(result["features"])), ("split_v3", 1747183, 69))
+        top = [row["feature"] for row in top_features(result, self.slide["top_count"])]
+        self.assertEqual(top, self.slide["result_features"])
+        html = slides.slide_html(4, len(self.content["slides"]), self.slide, self.content, result)
+        self.assertIn(slides.text(self.slide["result_title"]), html)
+
+    def test_missing_or_broken_correlation_output_is_ignored(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "bad.json").write_text(json.dumps({"source": "x", "rows": 1, "classes": CLASSES,
+                                                             "features": []}), encoding="utf-8")
+            self.assertIsNone(load_feature_correlation(directory / "missing.json"))
+            self.assertIsNone(load_feature_correlation(directory / "bad.json"))
+
+    def test_colab_notebook_runs_the_tested_module(self):
+        notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(notebook, json.loads(json.dumps(build_notebook())))
+        code_cells = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
+        self.assertIn(MODULE_PATH.read_text(encoding="utf-8"), code_cells)
 
 
 class DemoSummaryTests(unittest.TestCase):
@@ -142,6 +226,17 @@ class PortfolioPageTests(unittest.TestCase):
             missing = Path(temporary)
             with patch("portfolio.content.DEMO_SUMMARY_PATH", missing / "demo_summary.json"), \
                     patch("portfolio.content.ARCHITECTURE_PATH", missing / "architecture.png"):
+                app = self.run_home()
+        self.assertIn("pf_play_demo", {button.key for button in app.button})
+
+    def test_page_opens_with_a_colab_correlation_output(self):
+        frame, labels = synthetic_correlation()
+        result = {"source": "Colab 실행 (테스트)", "rows": len(labels), "classes": CLASSES, "metric": "eta",
+                  "features": correlation_table(frame, labels, CLASSES)}
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "feature_correlation.json"
+            path.write_text(json.dumps(result), encoding="utf-8")
+            with patch("portfolio.content.FEATURE_CORRELATION_PATH", path):
                 app = self.run_home()
         self.assertIn("pf_play_demo", {button.key for button in app.button})
 

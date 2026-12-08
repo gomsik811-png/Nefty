@@ -12,7 +12,7 @@ import re
 from html import escape
 
 from portfolio.content import (
-    ATTACK_STATE, NORMAL_STATE, WARMUP_STATE, attack_ranges, state_timeline, transition_text,
+    ATTACK_STATE, NORMAL_STATE, WARMUP_STATE, attack_ranges, state_timeline, top_features, transition_text,
 )
 
 BOLD = re.compile(r"\*\*(.+?)\*\*")
@@ -246,7 +246,7 @@ def models_body(slide: dict, content: dict) -> str:
         '<div class="pf-card pf-table-card"><div class="pf-table-wrap"><table class="pf-table pf-models">'
         f'<thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
         f'<p class="pf-table-note">{text(slide["table_note"])}</p></div>'
-        f'<ol class="pf-rules">{rules}</ol>'
+        f'<ol class="pf-rules">{rules}</ol>{callout_html(slide.get("callout", ""))}'
     )
 
 
@@ -278,6 +278,92 @@ def performance_body(slide: dict, content: dict) -> str:
         f'<div class="pf-legend">{error_legend}</div><p class="pf-axis">{text(errors["note"])}</p>'
         f'<h3 class="pf-subhead">{text(slide["speed_title"])}</h3><div class="pf-minis">{speed}</div></div>'
         '</div>'
+    )
+
+
+def compare_body(slide: dict, content: dict) -> str:
+    models = slide["models"]
+    head = '<th>항목</th>' + "".join(
+        f'<th class="{"pf-current" if model["current"] else ""}"><span class="pf-compare-role">{text(model["role"])}</span>'
+        f'<b>{text(model["run_id"])}</b><small>{text(model["split"])}</small></th>'
+        for model in models
+    )
+    rows = []
+    for row in slide["rows"]:
+        cells = "".join(
+            f'<td class="pf-num{" pf-current" if model["current"] else ""}">{text(value)}</td>'
+            for model, value in zip(models, row["values"])
+        )
+        key = ' class="pf-key"' if row.get("key") else ""
+        rows.append(f'<tr{key}><td>{text(row["label"])}</td>{cells}</tr>')
+    notes = "".join(f"<li>{rich(note)}</li>" for note in slide["notes"])
+    return (
+        '<div class="pf-card pf-table-card"><div class="pf-table-wrap"><table class="pf-table pf-compare">'
+        f'<thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div></div>'
+        f'<ul class="pf-notes">{notes}</ul>'
+    )
+
+
+TYPE_NAMES = {"Normal": "정상", "DDoS": "DDoS", "DoS": "DoS", "Reconnaissance": "정찰·스캔", "Mirai": "Mirai"}
+
+
+def strongest_type(row: dict) -> tuple[str, float] | None:
+    scored = [(name, value) for name, value in row["by_type"].items() if value is not None]
+    if not scored:
+        return None
+    name, value = max(scored, key=lambda item: abs(item[1]))
+    return TYPE_NAMES.get(name, name), value
+
+
+def correlation_list_html(slide: dict, correlation: dict) -> str:
+    notes = slide["feature_notes"]
+    items = []
+    for rank, row in enumerate(top_features(correlation, slide["top_count"]), start=1):
+        strongest = strongest_type(row)
+        type_text = f"{strongest[0]} {strongest[1]:+.2f}" if strongest else "—"
+        attack = f"{row['r_attack']:+.2f}" if row["r_attack"] is not None else "—"
+        items.append(
+            f'<li><span class="pf-corr-rank">{rank}</span>'
+            f'<div class="pf-corr-name"><code>{text(row["feature"])}</code>'
+            f'<span>{text(notes.get(row["feature"], ""))}</span></div>'
+            f'<div class="pf-corr-bar">{bar_html(row["eta"] * 100)}</div><b class="pf-corr-value">{row["eta"]:.3f}</b>'
+            f'<div class="pf-corr-meta"><span>공격 여부 r <b>{attack}</b></span><span>가장 관련 큰 유형 <b>{text(type_text)}</b></span></div></li>'
+        )
+    return (
+        f'<ol class="pf-corr">{"".join(items)}</ol>'
+        f'<p class="pf-axis">상관비 η (0–1) · 막대는 0–1 기준 · {text(correlation["source"])}</p>'
+    )
+
+
+def columns_body(slide: dict, content: dict, correlation: dict | None = None) -> str:
+    areas = "".join(
+        f'<li><div class="pf-area-name">{text(area["name"])}<span>{len(area["columns"])}</span></div>'
+        f'<p>{text(area["meaning"])}</p></li>'
+        for area in slide["areas"]
+    )
+    total = sum(len(area["columns"]) for area in slide["areas"])
+    if correlation is None:
+        top = (
+            f'<div class="pf-pending-card"><p>{text(slide["pending"])}</p>'
+            f'<p class="pf-axis">{text(slide["pending_how"])}</p></div>'
+        )
+    else:
+        top = correlation_list_html(slide, correlation)
+    importance = "".join(
+        f'<li><code>{text(item["feature"])}</code><b>{text(item["share"])}</b><span>{text(item["note"])}</span></li>'
+        for item in slide["importance"]
+    )
+    importance_card = (
+        f'<div class="pf-card pf-importance"><h3>{text(slide["importance_title"])}</h3><ul>{importance}</ul>'
+        f'<p class="pf-stat-source">{text(slide["importance_source"])}</p></div>'
+    )
+    notes = "".join(f"<li>{rich(note)}</li>" for note in slide.get("result_notes", []))
+    # With results, the notes already name the top gain columns; the full list moves to the evidence.
+    lower = f'<ul class="pf-callout pf-result-notes">{notes}</ul>' if correlation is not None and notes else importance_card
+    return (
+        '<div class="pf-grid pf-columns">'
+        f'<div class="pf-card"><h3>모델 입력 특성 {total}개</h3><ul class="pf-areas">{areas}</ul></div>'
+        f'<div class="pf-card"><h3>{text(slide["top_title"])}</h3>{top}</div></div>{lower}'
     )
 
 
@@ -354,6 +440,7 @@ def refs_body(slide: dict, content: dict) -> str:
 
 BODIES = {
     "background": background_body,
+    "compare": compare_body,
     "goals": goals_body,
     "data": data_body,
     "decisions": decisions_body,
@@ -367,9 +454,17 @@ BODIES = {
 }
 
 
-def slide_html(number: int, total: int, slide: dict, content: dict) -> str:
-    body = BODIES[slide["layout"]](slide, content)
-    return slide_head_html(number, total, slide) + f'<div class="pf-body">{body}</div>' + slide_tail_html(slide)
+def slide_html(number: int, total: int, slide: dict, content: dict, correlation: dict | None = None) -> str:
+    if slide["layout"] == "columns":
+        body = columns_body(slide, content, correlation)
+        if correlation is not None:
+            slide = dict(slide, title=slide.get("result_title", slide["title"]),
+                         source=f'{slide["source"]} · {correlation["source"]}')
+        tail = slide_tail_html(slide)
+    else:
+        body = BODIES[slide["layout"]](slide, content)
+        tail = slide_tail_html(slide)
+    return slide_head_html(number, total, slide) + f'<div class="pf-body">{body}</div>' + tail
 
 
 # ── demo slide ─────────────────────────────────────────────────────────────
