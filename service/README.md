@@ -62,6 +62,25 @@ NEFTY_MODEL_PROFILE=split_v3 PYTHONPATH="$PWD/../src" .venv/bin/python -m stream
 
 [로컬 비교 화면](http://127.0.0.1:8515/)에서 **테스트 샘플 불러오기**를 누르면 현재 분할의 테스트 샘플이 열립니다.
 
+## 서버에서 실행 (소개 페이지 + 대시보드, 0753 모델)
+
+`run_server.sh`가 `home.py`를 띄웁니다. 소개 페이지가 첫 화면이고, **관제 대시보드** 메뉴에서 0753(`split_v3`) 모델로 실제 추론합니다. 기본 주소는 `127.0.0.1:8520`입니다.
+
+1. **가상 환경**: `service/`에서 아래 명령을 실행합니다.
+
+   ```sh
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -r requirements.txt
+   ```
+
+   `ensurepip`가 없다는 오류가 나면 관리자가 `sudo apt install python3-venv`를 한 번 실행한 뒤 다시 합니다.
+2. **모델과 시연 CSV**: [현우 0753 폴더](https://drive.google.com/drive/folders/1SqmEsfoAjjW66o4uRSqE2HCqkwC3jD5p)의 `model.joblib`, `preprocess.json`, `run_info.json`을 `service/artifacts/split_v3/`에 넣습니다. [서비스 시연 자료](https://drive.google.com/drive/folders/1TnsiJbrdyjbc48231EznPAZ_RVhZOvg-)의 `split_v3_test_replay_sample.csv`와 `nefty_shopping_mall_scenario.csv`는 `service/`에 넣습니다. 내 PC에서 받았다면 `scp`로 옮깁니다.
+3. **실행**: `nohup ./run_server.sh > server.log 2>&1 &`. 모델 파일이 빠졌으면 무엇이 없는지 출력하고 멈춥니다. LightGBM이 쓰는 `libgomp`가 시스템에 없으면 scikit-learn에 들어 있는 사본을 자동으로 씁니다.
+4. **확인**: `curl -s 127.0.0.1:8520/_stcore/health`가 `ok`면 정상입니다. 종료는 `kill $(pgrep -f "streamlit run home.py")`입니다.
+
+- **포트·모델 바꾸기**: `PORT=8600 ./run_server.sh`, `NEFTY_MODEL_PROFILE=split_v2 ./run_server.sh`(0746 비교 모델, `artifacts/`에 파일 필요).
+- **외부 접속**: ngrok 같은 터널의 대상을 `localhost:8520`으로 지정합니다. Streamlit은 WebSocket(`/_stcore/stream`)을 쓰지만 http 터널에서 그대로 동작합니다. 터널 없이 확인할 때는 내 PC에서 `ssh -L 8520:127.0.0.1:8520 <서버>` 후 `http://localhost:8520`을 엽니다.
+
 ## CSV 재생과 결과 확인
 
 - 입력은 학습 특성 69개를 담은 UTF-8 CSV입니다. `replay_order`가 없으면 파일 순서대로 재생합니다. 수집 시각, 실제 유형, `src_ip`, `dst_ip`, `target_server`는 선택 정보이며 추론에서는 특성 69개만 사용합니다.
