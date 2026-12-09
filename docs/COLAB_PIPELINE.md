@@ -84,6 +84,16 @@ requirements.txt                └ splits/ 공통 분할                  모�
 | `run_info.json` | 커밋, 브랜치, 분할 버전, 시드, 라이브러리 버전, 모델 파라미터, 처리 과정 |
 | `report.md` | 위 json으로 자동 생성한 보고서 |
 
+### 5.1 비교 모델 실험 (`notebooks/01_model_comparison.ipynb`)
+
+LightGBM(기준) · 로지스틱 회귀 · XGBoost · Random Forest · MLP를 **같은 데이터셋·분할·입력 특성**으로 한 번에 학습한다.
+
+- 모델마다 위 표의 run 폴더(`report.md` 포함)를 따로 저장한다.
+- 마지막에 `05. 모델링 저장/comparisons/<YYYYMMDD-HHMM>_<이름>/`에 `comparison.md`(비교 보고서)와 `comparison.csv`(전체 지표)를 저장한다.
+- 비교 보고서는 EVAL_SELECTION §3 규칙(관문 → Macro F1 순위 → 0.5%p 동점권)을 그대로 적용해 표시한다. 기준은 같은 묶음의 LightGBM이다.
+- 로지스틱 회귀·MLP는 결측 대체·표준화를 모델 Pipeline 안에 넣는다. 저장 모델에 포함되므로 서비스는 다른 모델과 똑같이 `dataset.transform` 후 `predict_proba`를 부른다.
+- 코드: `results.comparison_table`, `results.apply_selection_rule`, `results.save_comparison`.
+
 ## 6. 미확정 (TBD)
 
 | 항목 | 상태 | 확정 시점 |

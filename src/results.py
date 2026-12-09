@@ -24,7 +24,19 @@ import pandas as pd
 import dataset as D
 
 SHORT_NAMES = {"LGBMClassifier": "lgbm", "DecisionTreeClassifier": "dt", "RandomForestClassifier": "rf",
-               "XGBClassifier": "xgb", "LogisticRegression": "lr"}
+               "XGBClassifier": "xgb", "LogisticRegression": "lr", "MLPClassifier": "mlp"}
+
+
+def describe_model(model) -> str:
+    """모델 이름. Pipeline이면 단계를 화살표로 잇는다 (예: SimpleImputer → StandardScaler → LogisticRegression)."""
+    steps = getattr(model, "steps", None)
+    return " → ".join(type(s).__name__ for _, s in steps) if steps else type(model).__name__
+
+
+def _core(model):
+    """Pipeline이면 마지막 단계(실제 분류기)를 돌려준다."""
+    steps = getattr(model, "steps", None)
+    return steps[-1][1] if steps else model
 
 
 # ---- 학습 ------------------------------------------------------------------
@@ -33,7 +45,7 @@ def fit(model, ds: D.Dataset):
     t0 = time.time()
     model.fit(ds.X_train, ds.y_train)
     model.nefty_train_seconds_ = round(time.time() - t0, 1)
-    print(f"학습 완료: {type(model).__name__} · {len(ds.X_train):,}건 · {model.nefty_train_seconds_}초")
+    print(f"학습 완료: {describe_model(model)} · {len(ds.X_train):,}건 · {model.nefty_train_seconds_}초")
     return model
 
 
@@ -134,14 +146,15 @@ def save_run(model, ds: D.Dataset, metrics: dict | list[dict], member: str, mode
     저장 파일: model.joblib, preprocess.json(transform에 넘길 상태), metrics.json, run_info.json, report.md
     """
     metrics = [metrics] if isinstance(metrics, dict) else list(metrics)
-    model_name = model_name or SHORT_NAMES.get(type(model).__name__, type(model).__name__.lower())
+    core = type(_core(model)).__name__
+    model_name = model_name or SHORT_NAMES.get(core, core.lower())
     run_id = f"{datetime.now():%Y%m%d-%H%M}_{member}_{model_name}_{ds.prep['preprocess_id']}"
     run_dir = D.drive_paths(ds.info["drive_root"])["runs"] / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
 
     secs = getattr(model, "nefty_train_seconds_", None)
     steps = list(ds.steps)
-    steps.append(f"학습: {type(model).__name__}를 train {len(ds.X_train):,}건으로 학습했다"
+    steps.append(f"학습: {describe_model(model)}를 train {len(ds.X_train):,}건으로 학습했다"
                  + (f" ({secs}초)." if secs is not None else "."))
     for m in metrics:
         steps.append(f"평가({m['split']}): {m['n']:,}건에서 Macro F1 {m['macro_f1']:.4f}, "
@@ -152,7 +165,7 @@ def save_run(model, ds: D.Dataset, metrics: dict | list[dict], member: str, mode
     _json(run_dir / "preprocess.json", ds.prep)
     _json(run_dir / "metrics.json", {m["split"]: m for m in metrics})
     _json(run_dir / "run_info.json", {
-        "run_id": run_id, "member": member, "model": model_name, "model_class": type(model).__name__,
+        "run_id": run_id, "member": member, "model": model_name, "model_class": describe_model(model),
         "model_params": model.get_params() if hasattr(model, "get_params") else {},
         "train_seconds": secs, "ref": _git("rev-parse", "--abbrev-ref", "HEAD"), "commit": _git("rev-parse", "HEAD"),
         "libraries": library_versions(), "created_at": f"{datetime.now():%Y-%m-%d %H:%M}", "note": note,
@@ -231,3 +244,101 @@ def build_report(run_dir: str | Path) -> str:
           "- 학습에서 제외한 공격 그룹과 새로운 공격 유형의 탐지는 보장하지 않는다.",
           "- 분할이 행 단위 무작위라 같은 세션 데이터가 train·valid에 섞였을 수 있다 (성능 과대평가 가능).", ""]
     return "\n".join(L)
+
+
+# ---- 모델 비교 보고서 ---------------------------------------------------------
+def _load_json(run_dir: Path, name: str) -> dict:
+    return json.loads((Path(run_dir) / name).read_text(encoding="utf-8"))
+
+
+def comparison_table(run_dirs, split: str = "valid") -> pd.DataFrame:
+    """run 폴더 여러 개의 지표를 한 표로 모은다 (Macro F1 높은 순)."""
+    rows = []
+    for d in map(Path, run_dirs):
+        info, m = _load_json(d, "run_info.json"), _load_json(d, "metrics.json")[split]
+        lat = m.get("latency", {})
+        rows.append({"run_id": info["run_id"], "model": info["model"], "model_class": info["model_class"],
+                     "preprocess": info.get("preprocess_id") or _load_json(d, "preprocess.json")["preprocess_id"],
+                     "split_version": info["split_version"], "n_train": info["n_train"],
+                     "train_seconds": info.get("train_seconds"),
+                     "macro_f1": m["macro_f1"], "normal_fpr": m["normal_fpr"],
+                     "attack_recall": m["attack_recall_binary"], "accuracy": m["accuracy"],
+                     "log_loss": m["log_loss"], "brier": m["brier"],
+                     **{f"recall_{c}": r for c, r in m["recall_per_class"].items()},
+                     "latency_1_ms": lat.get("batch_1", {}).get("mean_ms"),
+                     "latency_256_ms": lat.get("batch_256", {}).get("mean_ms"),
+                     "throughput_256_rps": lat.get("batch_256", {}).get("throughput_rps"),
+                     "normal_fp": sum(m["confusion_matrix"][0][1:]),   # Normal(0번 클래스)을 공격으로 예측한 건수
+                     "n_normal": sum(m["confusion_matrix"][0])})
+    return pd.DataFrame(rows).sort_values("macro_f1", ascending=False).reset_index(drop=True)
+
+
+def apply_selection_rule(table: pd.DataFrame, baseline: str = "lgbm", tie_pp: float = 0.5) -> pd.DataFrame:
+    """EVAL_SELECTION §3 규칙: ① 관문(FPR ≤ 기준, Attack Recall ≥ 기준) → ② Macro F1 순위 → ③ 0.5%p 이내 동점 표시."""
+    base = table[table["model"] == baseline]
+    if base.empty:
+        raise ValueError(f"기준 모델 '{baseline}' 실행이 비교 목록에 없습니다.")
+    b = base.iloc[0]
+    t = table.copy()
+    t["gate"] = (t["normal_fpr"] <= b["normal_fpr"]) & (t["attack_recall"] >= b["attack_recall"])
+    passed = t[t["gate"]].sort_values("macro_f1", ascending=False)
+    t["rank"] = t["run_id"].map({r: i for i, r in enumerate(passed["run_id"], 1)})
+    top = passed["macro_f1"].max() if len(passed) else np.nan
+    t["tie_with_top"] = t["gate"] & ((top - t["macro_f1"]) * 100 <= tie_pp)
+    return t
+
+
+def save_comparison(run_dirs, member: str, baseline: str = "lgbm", title: str = "비교 모델 실험") -> Path:
+    """비교 보고서(comparison.md)와 표(comparison.csv)를 Drive `05. 모델링 저장/comparisons/<시각>_<이름>/`에 저장한다."""
+    run_dirs = [Path(d) for d in run_dirs]
+    t = apply_selection_rule(comparison_table(run_dirs), baseline=baseline)
+    out = run_dirs[0].parent.parent / "comparisons" / f"{datetime.now():%Y%m%d-%H%M}_{member}"
+    out.mkdir(parents=True, exist_ok=False)
+    t.to_csv(out / "comparison.csv", index=False, encoding="utf-8-sig")
+    info0 = _load_json(run_dirs[0], "run_info.json")
+    b = t[t["model"] == baseline].iloc[0]
+
+    def f4(v):
+        return "-" if v is None or pd.isna(v) else f"{v:.4f}"
+
+    def ms(v):
+        return "-" if v is None or pd.isna(v) else f"{v:.3f}"
+
+    L = [f"# {title} — {out.name}", "",
+         "> 아래 수치는 Colab 실행에서 실제로 얻은 출력(각 run의 `metrics.json`, `run_info.json`)에서 자동 생성했다.", "",
+         "## 1. 실험 조건 (모든 모델 동일)", "", "| 항목 | 내용 |", "| --- | --- |",
+         f"| 데이터 | 통합 CSV, label-v1 5개 클래스 |",
+         f"| 분할 | {info0['split_version']} · train {info0['n_train']:,}건 · valid {info0['split_sizes']['valid']:,}건 (test 미사용) |",
+         f"| 입력 특성 | 전처리 `{b['preprocess']}` — 모든 모델이 같은 특성 행렬을 받음 |",
+         f"| 코드 | {info0['ref']} @ `{info0['commit'][:10]}` |",
+         f"| 시드 | {info0['seed']} |",
+         f"| 기준 모델 | `{b['run_id']}` ({b['model_class']}) |", "",
+         "스케일에 민감한 모델(로지스틱 회귀, MLP)은 결측 대체·표준화를 모델 Pipeline 안에 넣었다. "
+         "이 대체값·평균·표준편차도 train에서만 계산된다.", "",
+         "## 2. 결과 요약 (valid, Macro F1 높은 순)", "",
+         "| 순위 | 모델 | Macro F1 | Normal FPR | Attack Recall | 관문 | 학습(초) | 추론 1건(ms) | 256건(ms) |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for r in t.sort_values(["gate", "macro_f1"], ascending=[False, False]).itertuples():
+        rank = int(r.rank) if pd.notna(r.rank) else "-"
+        mark = " (기준)" if r.run_id == b["run_id"] else ""
+        L.append(f"| {rank} | {r.model}{mark} | {r.macro_f1:.4f} | {_pct(r.normal_fpr)} ({int(r.normal_fp):,}/{int(r.n_normal):,}) | "
+                 f"{_pct(r.attack_recall)} | {'통과' if r.gate else '탈락'}{' · 동점권' if r.tie_with_top else ''} | "
+                 f"{r.train_seconds if pd.notna(r.train_seconds) else '-'} | {ms(r.latency_1_ms)} | {ms(r.latency_256_ms)} |")
+    L += ["", "- 관문: Normal FPR ≤ 기준 모델 **그리고** Attack Recall ≥ 기준 모델 (EVAL_SELECTION §3.1).",
+          "- 동점권: 관문 통과 모델 중 1위와 Macro F1 차이 0.5%p 이내 (§3.2). 동점권 안에서는 FPR → 추론 시간 순으로 고른다.",
+          "- 추론 시간은 원본 레코드 → 전처리 → 예측 기준이며, 같은 런타임에서 잰 값끼리만 비교한다.", "",
+          "## 3. 클래스별 재현율 (valid)", "",
+          "| 모델 | " + " | ".join(D.CLASSES) + " |", "| --- | " + " | ".join("---" for _ in D.CLASSES) + " |"]
+    for r in t.itertuples():
+        L.append(f"| {r.model} | " + " | ".join(_pct(getattr(r, f'recall_{c}')) for c in D.CLASSES) + " |")
+    L += ["", "## 4. 확률 품질 (valid)", "", "| 모델 | Log Loss | Brier | Accuracy |", "| --- | --- | --- | --- |"]
+    L += [f"| {r.model} | {f4(r.log_loss)} | {f4(r.brier)} | {f4(r.accuracy)} |" for r in t.itertuples()]
+    L += ["", "## 5. 모델별 설정과 보고서", "", "| 모델 | 구성 | 실행 폴더 |", "| --- | --- | --- |"]
+    L += [f"| {r.model} | {r.model_class} | `runs/{r.run_id}/` (report.md) |" for r in t.itertuples()]
+    L += ["", "## 6. 해석 시 유의사항", "",
+          "- 모든 모델은 기본에 가까운 하이퍼파라미터로 한 번만 학습했다. 튜닝 결과가 아니다.",
+          "- split_v2는 값이 완전히 같은 행만 묶으므로, 비슷한 Flow 누수로 점수가 낙관적일 수 있다 (EVAL_SELECTION §2.6).",
+          "- 공개 IoT 데이터셋 결과로, 실제 쇼핑몰 트래픽 성능을 의미하지 않는다.", ""]
+    (out / "comparison.md").write_text("\n".join(L), encoding="utf-8")
+    print("비교 보고서:", out / "comparison.md")
+    return out
