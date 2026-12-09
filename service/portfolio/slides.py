@@ -250,6 +250,35 @@ def models_body(slide: dict, content: dict) -> str:
     )
 
 
+def lineup_body(slide: dict, content: dict) -> str:
+    """Five algorithms trained under the same conditions, with the selection rules applied."""
+    head = "".join(
+        f'<th class="{"pf-num" if index else ""}">{text(name)}</th>' for index, name in enumerate(slide["columns"])
+    )
+    rows = []
+    for row in slide["rows"]:
+        tag = f'<span class="pf-tag">{text(row["tag"])}</span>' if row.get("tag") else ""
+        out = f'<small class="pf-out-reason">{text(row["out"])}</small>' if row.get("out") else ""
+        best = set(row.get("best", []))
+        cells = "".join(
+            f'<td class="pf-num{" pf-lead-value" if index in best else ""}">{text(value)}</td>'
+            for index, value in enumerate(row["values"], start=1)
+        )
+        state = "pf-best" if row.get("pick") else "pf-out" if row.get("out") else ""
+        rows.append(f'<tr class="{state}"><td>{text(row["name"])}{tag}{out}</td>{cells}</tr>')
+    rules = "".join(
+        f'<li><span class="pf-rule-step">{text(rule["step"])}</span><b>{text(rule["result"])}</b>'
+        f'<span class="pf-rule-detail">{text(rule["detail"])}</span></li>'
+        for rule in slide["rules"]
+    )
+    return (
+        '<div class="pf-card pf-table-card"><div class="pf-table-wrap"><table class="pf-table pf-models pf-lineup">'
+        f'<thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+        f'<p class="pf-table-note">{text(slide["table_note"])}</p></div>'
+        f'<ol class="pf-rules">{rules}</ol>{callout_html(slide.get("callout", ""))}'
+    )
+
+
 def performance_body(slide: dict, content: dict) -> str:
     colors = type_colors(content)
     headline = "".join(stat_html(stat, "pf-kpi") for stat in slide["headline"])
@@ -445,6 +474,7 @@ BODIES = {
     "data": data_body,
     "decisions": decisions_body,
     "models": models_body,
+    "lineup": lineup_body,
     "performance": performance_body,
     "io": io_body,
     "features": features_body,

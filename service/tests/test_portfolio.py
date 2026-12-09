@@ -75,6 +75,21 @@ class PortfolioContentTests(unittest.TestCase):
                 for stat in displayed_stats(slide):
                     self.assertIn(slides.text(stat["value"]), html)
 
+    def test_model_lineup_highlights_the_best_value_of_each_column(self):
+        lineup = next(slide for slide in self.content["slides"] if slide["id"] == "lineup")
+        higher_is_better = [True, False, False, True, False, False, True, False]
+        rows = lineup["rows"]
+        self.assertEqual([row["name"] for row in rows if row.get("pick")], ["LightGBM"])
+        for column, higher in enumerate(higher_is_better, start=1):
+            values = [float(re.sub(r"[^\d.]", "", row["values"][column - 1])) for row in rows]
+            best = max(values) if higher else min(values)
+            with self.subTest(column=lineup["columns"][column]):
+                marked = [row["name"] for row in rows if column in row.get("best", [])]
+                self.assertEqual(marked, [row["name"] for row, value in zip(rows, values) if value == best])
+        html = slides.slide_html(1, 1, lineup, self.content)
+        self.assertEqual(html.count('class="pf-best"'), 1)
+        self.assertEqual(html.count('class="pf-out"'), 2)
+
     def test_stylesheet_survives_the_st_html_sanitizer(self):
         # st.html removes a style block whose text looks like it contains a tag.
         css = STYLE_PATH.read_text(encoding="utf-8")

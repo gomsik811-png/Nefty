@@ -441,6 +441,13 @@ html:has(.st-key-pf_cover) {
   font-weight: 700;
   vertical-align: 0.1em;
 }
+.pf-lineup td { font-size: 0.92rem; padding: 0.55rem 0.85rem; }
+.pf-lineup th { padding: 0.6rem 0.85rem; }
+.pf-lineup tr.pf-best .pf-num { color: var(--pf-text); }
+.pf-lineup td.pf-lead-value, .pf-lineup tr.pf-best td.pf-lead-value { color: var(--pf-acc2); font-weight: 800; }
+.pf-lineup tr.pf-out td { color: var(--pf-muted); }
+.pf-lineup tr.pf-out td.pf-lead-value { color: var(--pf-sub); }
+.pf-out-reason { display: block; margin-top: 0.2rem; color: var(--pf-muted); font-size: 0.72rem; font-weight: 600; }
 .pf-table-note { margin: 0; padding: 0.7rem 1.1rem; color: var(--pf-muted); font-size: 0.76rem; }
 .pf-rules {
   list-style: none;
