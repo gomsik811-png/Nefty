@@ -16,7 +16,7 @@ PLAYER_HEIGHT = 252
 
 
 def open_dashboard_button(key: str) -> None:
-    if st.button("관제 대시보드에서 직접 재생", key=key, type="primary", icon=":material/play_arrow:"):
+    if st.button("관제 대시보드 열기", key=key, type="primary", icon=":material/play_arrow:"):
         st.switch_page(DASHBOARD_PAGE)
 
 

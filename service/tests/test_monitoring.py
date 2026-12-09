@@ -7,7 +7,7 @@ from monitoring import recent_alerts, window_status
 
 def history(marks, predictions=None, timestamps=None):
     observations = pd.DataFrame({
-        "현재 판정": ["공격 의심" if mark else "정상 후보" for mark in marks],
+        "현재 판정": ["공격 의심" if mark else "정상" for mark in marks],
         "예측 유형": predictions or ["DDoS" if mark else "정상" for mark in marks],
         "공격 점수": [0.9 if mark else 0.1 for mark in marks],
         "replay_order": range(1, len(marks) + 1),
