@@ -1,0 +1,19 @@
+{
+  "generated_by": "record",
+  "source": "서비스 구현 기능 명세(service/FUNC_SPEC_IMPLEMENTED.md) 로컬 통합 검증 기록 · 서비스 코드 417207d",
+  "scenario": "nefty_shopping_mall_scenario.csv",
+  "model_run_id": "20261202-0746_승민_lgbm_raw",
+  "split_version": "split_v2",
+  "threshold_percent": 70,
+  "window": 10,
+  "active_ratio": 0.5,
+  "total": 60,
+  "suspect_count": 40,
+  "labelled": 60,
+  "type_match": 58,
+  "transitions": [
+    {"position": 1, "replay_order": 1, "state": "정상"},
+    {"position": 12, "replay_order": 12, "state": "공격 진행 중"},
+    {"position": 56, "replay_order": 56, "state": "정상"}
+  ]
+}
