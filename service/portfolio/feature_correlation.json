@@ -1,0 +1,982 @@
+{
+  "generated_by": "feature_correlation.py",
+  "source": "Colab 실행 (2026-12-08 06:54) · split_v3 train 1,747,183행 · 특성 69개",
+  "split_version": "split_v3",
+  "rows": 1747183,
+  "classes": [
+    "Normal",
+    "DDoS",
+    "DoS",
+    "Reconnaissance",
+    "Mirai"
+  ],
+  "metric": "eta",
+  "features": [
+    {
+      "feature": "bwd_packet_length_min",
+      "rows": 1747183,
+      "eta": 0.9976,
+      "eta_rank": 0.9979,
+      "r_attack": -0.9976,
+      "by_type": {
+        "Normal": 0.9976,
+        "DDoS": -0.5385,
+        "DoS": -0.3837,
+        "Reconnaissance": -0.3802,
+        "Mirai": -0.3652
+      }
+    },
+    {
+      "feature": "down_up_ratio",
+      "rows": 1747183,
+      "eta": 0.9864,
+      "eta_rank": 0.8972,
+      "r_attack": -0.9864,
+      "by_type": {
+        "Normal": 0.9864,
+        "DDoS": -0.5324,
+        "DoS": -0.3794,
+        "Reconnaissance": -0.3759,
+        "Mirai": -0.361
+      }
+    },
+    {
+      "feature": "syn_flag_number",
+      "rows": 1747183,
+      "eta": 0.8449,
+      "eta_rank": 0.8478,
+      "r_attack": 0.0987,
+      "by_type": {
+        "Normal": -0.0987,
+        "DDoS": -0.1803,
+        "DoS": -0.1635,
+        "Reconnaissance": 0.8092,
+        "Mirai": -0.2334
+      }
+    },
+    {
+      "feature": "syn_count",
+      "rows": 1747183,
+      "eta": 0.8449,
+      "eta_rank": 0.8478,
+      "r_attack": 0.0987,
+      "by_type": {
+        "Normal": -0.0987,
+        "DDoS": -0.1803,
+        "DoS": -0.1635,
+        "Reconnaissance": 0.8092,
+        "Mirai": -0.2334
+      }
+    },
+    {
+      "feature": "bwd_packet_length_max",
+      "rows": 1747183,
+      "eta": 0.7698,
+      "eta_rank": 0.8576,
+      "r_attack": -0.7698,
+      "by_type": {
+        "Normal": 0.7698,
+        "DDoS": -0.4155,
+        "DoS": -0.2961,
+        "Reconnaissance": -0.2934,
+        "Mirai": -0.2818
+      }
+    },
+    {
+      "feature": "Srate",
+      "rows": 1747183,
+      "eta": 0.7149,
+      "eta_rank": 0.7587,
+      "r_attack": 0.6377,
+      "by_type": {
+        "Normal": -0.6377,
+        "DDoS": 0.3929,
+        "DoS": -0.044,
+        "Reconnaissance": 0.3553,
+        "Mirai": 0.3526
+      }
+    },
+    {
+      "feature": "Rate",
+      "rows": 1747183,
+      "eta": 0.7014,
+      "eta_rank": 0.7251,
+      "r_attack": 0.6208,
+      "by_type": {
+        "Normal": -0.6208,
+        "DDoS": 0.3843,
+        "DoS": -0.0533,
+        "Reconnaissance": 0.3499,
+        "Mirai": 0.3476
+      }
+    },
+    {
+      "feature": "flow_packets_s",
+      "rows": 1747183,
+      "eta": 0.7014,
+      "eta_rank": 0.7251,
+      "r_attack": 0.6208,
+      "by_type": {
+        "Normal": -0.6208,
+        "DDoS": 0.3843,
+        "DoS": -0.0533,
+        "Reconnaissance": 0.3499,
+        "Mirai": 0.3476
+      }
+    },
+    {
+      "feature": "bwd_packet_length_std",
+      "rows": 1747183,
+      "eta": 0.6938,
+      "eta_rank": 0.8528,
+      "r_attack": -0.6938,
+      "by_type": {
+        "Normal": 0.6938,
+        "DDoS": -0.3745,
+        "DoS": -0.2669,
+        "Reconnaissance": -0.2644,
+        "Mirai": -0.254
+      }
+    },
+    {
+      "feature": "UDP",
+      "rows": 1747183,
+      "eta": 0.6741,
+      "eta_rank": 0.6741,
+      "r_attack": 0.2467,
+      "by_type": {
+        "Normal": -0.2467,
+        "DDoS": -0.0723,
+        "DoS": -0.0515,
+        "Reconnaissance": -0.0511,
+        "Mirai": 0.6741
+      }
+    },
+    {
+      "feature": "Radius",
+      "rows": 1747183,
+      "eta": 0.6663,
+      "eta_rank": 0.8491,
+      "r_attack": -0.6663,
+      "by_type": {
+        "Normal": 0.6663,
+        "DDoS": -0.3596,
+        "DoS": -0.2563,
+        "Reconnaissance": -0.2539,
+        "Mirai": -0.2438
+      }
+    },
+    {
+      "feature": "HTTP",
+      "rows": 1747183,
+      "eta": 0.6645,
+      "eta_rank": 0.6645,
+      "r_attack": -0.5047,
+      "by_type": {
+        "Normal": 0.5047,
+        "DDoS": -0.1095,
+        "DoS": -0.0011,
+        "Reconnaissance": -0.5639,
+        "Mirai": -0.2241
+      }
+    },
+    {
+      "feature": "Protocol_Type",
+      "rows": 1747183,
+      "eta": 0.6384,
+      "eta_rank": 0.5495,
+      "r_attack": 0.101,
+      "by_type": {
+        "Normal": -0.101,
+        "DDoS": -0.1844,
+        "DoS": -0.1283,
+        "Reconnaissance": -0.0406,
+        "Mirai": 0.6195
+      }
+    },
+    {
+      "feature": "Min",
+      "rows": 1747183,
+      "eta": 0.6262,
+      "eta_rank": 0.8045,
+      "r_attack": 0.2374,
+      "by_type": {
+        "Normal": -0.2374,
+        "DDoS": -0.0515,
+        "DoS": -0.0548,
+        "Reconnaissance": -0.046,
+        "Mirai": 0.626
+      }
+    },
+    {
+      "feature": "fwd_packet_length_min",
+      "rows": 1747183,
+      "eta": 0.6262,
+      "eta_rank": 0.8043,
+      "r_attack": 0.2374,
+      "by_type": {
+        "Normal": -0.2374,
+        "DDoS": -0.0515,
+        "DoS": -0.0548,
+        "Reconnaissance": -0.046,
+        "Mirai": 0.626
+      }
+    },
+    {
+      "feature": "Max",
+      "rows": 1747183,
+      "eta": 0.618,
+      "eta_rank": 0.7888,
+      "r_attack": -0.5096,
+      "by_type": {
+        "Normal": 0.5096,
+        "DDoS": -0.3834,
+        "DoS": -0.2842,
+        "Reconnaissance": -0.2766,
+        "Mirai": 0.1387
+      }
+    },
+    {
+      "feature": "fwd_packet_length_mean",
+      "rows": 1747183,
+      "eta": 0.6099,
+      "eta_rank": 0.8701,
+      "r_attack": 0.1727,
+      "by_type": {
+        "Normal": -0.1727,
+        "DDoS": -0.088,
+        "DoS": -0.081,
+        "Reconnaissance": -0.072,
+        "Mirai": 0.6074
+      }
+    },
+    {
+      "feature": "Std",
+      "rows": 1747183,
+      "eta": 0.5979,
+      "eta_rank": 0.8493,
+      "r_attack": -0.5979,
+      "by_type": {
+        "Normal": 0.5979,
+        "DDoS": -0.3227,
+        "DoS": -0.23,
+        "Reconnaissance": -0.2278,
+        "Mirai": -0.2188
+      }
+    },
+    {
+      "feature": "bwd_packet_length_mean",
+      "rows": 1747183,
+      "eta": 0.5836,
+      "eta_rank": 0.8555,
+      "r_attack": -0.5836,
+      "by_type": {
+        "Normal": 0.5836,
+        "DDoS": -0.315,
+        "DoS": -0.2245,
+        "Reconnaissance": -0.2224,
+        "Mirai": -0.2136
+      }
+    },
+    {
+      "feature": "AVG",
+      "rows": 1747183,
+      "eta": 0.569,
+      "eta_rank": 0.7722,
+      "r_attack": 0.0852,
+      "by_type": {
+        "Normal": -0.0852,
+        "DDoS": -0.1283,
+        "DoS": -0.1091,
+        "Reconnaissance": -0.1001,
+        "Mirai": 0.5545
+      }
+    },
+    {
+      "feature": "Magnitude",
+      "rows": 1747183,
+      "eta": 0.5164,
+      "eta_rank": 0.7822,
+      "r_attack": -0.0608,
+      "by_type": {
+        "Normal": 0.0608,
+        "DDoS": -0.1917,
+        "DoS": -0.1527,
+        "Reconnaissance": -0.144,
+        "Mirai": 0.4548
+      }
+    },
+    {
+      "feature": "flow_bytes_s",
+      "rows": 1747183,
+      "eta": 0.5138,
+      "eta_rank": 0.7,
+      "r_attack": 0.2399,
+      "by_type": {
+        "Normal": -0.2399,
+        "DDoS": -0.0102,
+        "DoS": -0.0437,
+        "Reconnaissance": 0.0055,
+        "Mirai": 0.5094
+      }
+    },
+    {
+      "feature": "TCP",
+      "rows": 1747183,
+      "eta": 0.5009,
+      "eta_rank": 0.5009,
+      "r_attack": -0.3718,
+      "by_type": {
+        "Normal": 0.3718,
+        "DDoS": -0.1569,
+        "DoS": -0.1065,
+        "Reconnaissance": 0.0432,
+        "Mirai": -0.4255
+      }
+    },
+    {
+      "feature": "fwd_packet_length_std",
+      "rows": 1747183,
+      "eta": 0.4706,
+      "eta_rank": 0.8942,
+      "r_attack": -0.4706,
+      "by_type": {
+        "Normal": 0.4706,
+        "DDoS": -0.254,
+        "DoS": -0.1812,
+        "Reconnaissance": -0.1794,
+        "Mirai": -0.1722
+      }
+    },
+    {
+      "feature": "fin_flag_number",
+      "rows": 1747183,
+      "eta": 0.4135,
+      "eta_rank": 0.7844,
+      "r_attack": -0.3534,
+      "by_type": {
+        "Normal": 0.3534,
+        "DDoS": -0.1324,
+        "DoS": 0.0084,
+        "Reconnaissance": -0.2455,
+        "Mirai": -0.245
+      }
+    },
+    {
+      "feature": "fin_count",
+      "rows": 1747183,
+      "eta": 0.4135,
+      "eta_rank": 0.7844,
+      "r_attack": -0.3534,
+      "by_type": {
+        "Normal": 0.3534,
+        "DDoS": -0.1324,
+        "DoS": 0.0084,
+        "Reconnaissance": -0.2455,
+        "Mirai": -0.245
+      }
+    },
+    {
+      "feature": "fwd_packet_length_max",
+      "rows": 1747183,
+      "eta": 0.3901,
+      "eta_rank": 0.897,
+      "r_attack": -0.1035,
+      "by_type": {
+        "Normal": 0.1035,
+        "DDoS": -0.1724,
+        "DoS": -0.1347,
+        "Reconnaissance": -0.128,
+        "Mirai": 0.312
+      }
+    },
+    {
+      "feature": "Drate",
+      "rows": 1747183,
+      "eta": 0.3829,
+      "eta_rank": 0.8448,
+      "r_attack": -0.3829,
+      "by_type": {
+        "Normal": 0.3829,
+        "DDoS": -0.2067,
+        "DoS": -0.1473,
+        "Reconnaissance": -0.1459,
+        "Mirai": -0.1402
+      }
+    },
+    {
+      "feature": "ICMP",
+      "rows": 1747183,
+      "eta": 0.3571,
+      "eta_rank": 0.3571,
+      "r_attack": 0.2691,
+      "by_type": {
+        "Normal": -0.2691,
+        "DDoS": 0.2763,
+        "DoS": 0.1898,
+        "Reconnaissance": -0.0106,
+        "Mirai": -0.0535
+      }
+    },
+    {
+      "feature": "rst_flag_number",
+      "rows": 1747183,
+      "eta": 0.3148,
+      "eta_rank": 0.2183,
+      "r_attack": 0.1203,
+      "by_type": {
+        "Normal": -0.1203,
+        "DDoS": 0.0865,
+        "DoS": 0.2802,
+        "Reconnaissance": -0.0866,
+        "Mirai": -0.0923
+      }
+    },
+    {
+      "feature": "rst_count",
+      "rows": 1747183,
+      "eta": 0.3148,
+      "eta_rank": 0.2183,
+      "r_attack": 0.1203,
+      "by_type": {
+        "Normal": -0.1203,
+        "DDoS": 0.0865,
+        "DoS": 0.2802,
+        "Reconnaissance": -0.0866,
+        "Mirai": -0.0923
+      }
+    },
+    {
+      "feature": "Variance",
+      "rows": 1747183,
+      "eta": 0.1748,
+      "eta_rank": 0.8493,
+      "r_attack": -0.1748,
+      "by_type": {
+        "Normal": 0.1748,
+        "DDoS": -0.0943,
+        "DoS": -0.0673,
+        "Reconnaissance": -0.0666,
+        "Mirai": -0.064
+      }
+    },
+    {
+      "feature": "Covariance",
+      "rows": 1747183,
+      "eta": 0.1378,
+      "eta_rank": 0.8441,
+      "r_attack": 0.1378,
+      "by_type": {
+        "Normal": -0.1378,
+        "DDoS": 0.0744,
+        "DoS": 0.053,
+        "Reconnaissance": 0.0525,
+        "Mirai": 0.0504
+      }
+    },
+    {
+      "feature": "SSH",
+      "rows": 1747183,
+      "eta": 0.1021,
+      "eta_rank": 0.1021,
+      "r_attack": -0.0496,
+      "by_type": {
+        "Normal": 0.0496,
+        "DDoS": -0.0574,
+        "DoS": -0.0409,
+        "Reconnaissance": 0.0636,
+        "Mirai": -0.0389
+      }
+    },
+    {
+      "feature": "Telnet",
+      "rows": 1747183,
+      "eta": 0.0803,
+      "eta_rank": 0.0803,
+      "r_attack": 0.0306,
+      "by_type": {
+        "Normal": -0.0306,
+        "DDoS": -0.009,
+        "DoS": -0.0064,
+        "Reconnaissance": 0.0803,
+        "Mirai": -0.0061
+      }
+    },
+    {
+      "feature": "HTTPS",
+      "rows": 1747183,
+      "eta": 0.0776,
+      "eta_rank": 0.0776,
+      "r_attack": 0.0296,
+      "by_type": {
+        "Normal": -0.0296,
+        "DDoS": -0.0087,
+        "DoS": -0.0062,
+        "Reconnaissance": 0.0776,
+        "Mirai": -0.0059
+      }
+    },
+    {
+      "feature": "flow_duration",
+      "rows": 1747183,
+      "eta": 0.0742,
+      "eta_rank": 0.7334,
+      "r_attack": -0.0742,
+      "by_type": {
+        "Normal": 0.0742,
+        "DDoS": -0.0401,
+        "DoS": -0.0285,
+        "Reconnaissance": -0.0283,
+        "Mirai": -0.0272
+      }
+    },
+    {
+      "feature": "Duration",
+      "rows": 1747183,
+      "eta": 0.0742,
+      "eta_rank": 0.7334,
+      "r_attack": -0.0742,
+      "by_type": {
+        "Normal": 0.0742,
+        "DDoS": -0.0401,
+        "DoS": -0.0285,
+        "Reconnaissance": -0.0283,
+        "Mirai": -0.0272
+      }
+    },
+    {
+      "feature": "total_length_fwd_packets",
+      "rows": 1747183,
+      "eta": 0.073,
+      "eta_rank": 0.6494,
+      "r_attack": -0.073,
+      "by_type": {
+        "Normal": 0.073,
+        "DDoS": -0.0395,
+        "DoS": -0.0281,
+        "Reconnaissance": -0.0279,
+        "Mirai": -0.0266
+      }
+    },
+    {
+      "feature": "psh_flag_number",
+      "rows": 1747183,
+      "eta": 0.0674,
+      "eta_rank": 0.8093,
+      "r_attack": -0.0674,
+      "by_type": {
+        "Normal": 0.0674,
+        "DDoS": -0.0364,
+        "DoS": -0.0259,
+        "Reconnaissance": -0.0257,
+        "Mirai": -0.0247
+      }
+    },
+    {
+      "feature": "total_fwd_packets",
+      "rows": 1747183,
+      "eta": 0.0647,
+      "eta_rank": 0.8454,
+      "r_attack": -0.0647,
+      "by_type": {
+        "Normal": 0.0647,
+        "DDoS": -0.0349,
+        "DoS": -0.0249,
+        "Reconnaissance": -0.0247,
+        "Mirai": -0.0237
+      }
+    },
+    {
+      "feature": "Header_Length",
+      "rows": 1747183,
+      "eta": 0.063,
+      "eta_rank": 0.8673,
+      "r_attack": -0.063,
+      "by_type": {
+        "Normal": 0.063,
+        "DDoS": -0.034,
+        "DoS": -0.0242,
+        "Reconnaissance": -0.024,
+        "Mirai": -0.023
+      }
+    },
+    {
+      "feature": "Number",
+      "rows": 1747183,
+      "eta": 0.0629,
+      "eta_rank": 0.8788,
+      "r_attack": -0.0629,
+      "by_type": {
+        "Normal": 0.0629,
+        "DDoS": -0.034,
+        "DoS": -0.0242,
+        "Reconnaissance": -0.024,
+        "Mirai": -0.023
+      }
+    },
+    {
+      "feature": "total_bwd_packets",
+      "rows": 1747183,
+      "eta": 0.061,
+      "eta_rank": 0.9379,
+      "r_attack": -0.061,
+      "by_type": {
+        "Normal": 0.061,
+        "DDoS": -0.0329,
+        "DoS": -0.0235,
+        "Reconnaissance": -0.0233,
+        "Mirai": -0.0223
+      }
+    },
+    {
+      "feature": "Weight",
+      "rows": 1747183,
+      "eta": 0.0526,
+      "eta_rank": 0.7429,
+      "r_attack": -0.0526,
+      "by_type": {
+        "Normal": 0.0526,
+        "DDoS": -0.0284,
+        "DoS": -0.0202,
+        "Reconnaissance": -0.02,
+        "Mirai": -0.0192
+      }
+    },
+    {
+      "feature": "bwd_iat_max",
+      "rows": 1747183,
+      "eta": 0.0445,
+      "eta_rank": 0.8443,
+      "r_attack": -0.0445,
+      "by_type": {
+        "Normal": 0.0445,
+        "DDoS": -0.024,
+        "DoS": -0.0171,
+        "Reconnaissance": -0.017,
+        "Mirai": -0.0163
+      }
+    },
+    {
+      "feature": "fwd_iat_max",
+      "rows": 1747183,
+      "eta": 0.0398,
+      "eta_rank": 0.7563,
+      "r_attack": -0.0385,
+      "by_type": {
+        "Normal": 0.0385,
+        "DDoS": -0.0252,
+        "DoS": -0.0152,
+        "Reconnaissance": -0.0054,
+        "Mirai": -0.0172
+      }
+    },
+    {
+      "feature": "Tot_sum",
+      "rows": 1747183,
+      "eta": 0.0359,
+      "eta_rank": 0.7776,
+      "r_attack": -0.0359,
+      "by_type": {
+        "Normal": 0.0359,
+        "DDoS": -0.0194,
+        "DoS": -0.0138,
+        "Reconnaissance": -0.0137,
+        "Mirai": -0.0131
+      }
+    },
+    {
+      "feature": "Tot_size",
+      "rows": 1747183,
+      "eta": 0.0359,
+      "eta_rank": 0.7776,
+      "r_attack": -0.0359,
+      "by_type": {
+        "Normal": 0.0359,
+        "DDoS": -0.0194,
+        "DoS": -0.0138,
+        "Reconnaissance": -0.0137,
+        "Mirai": -0.0131
+      }
+    },
+    {
+      "feature": "IAT",
+      "rows": 1747183,
+      "eta": 0.0305,
+      "eta_rank": 0.7214,
+      "r_attack": -0.0218,
+      "by_type": {
+        "Normal": 0.0218,
+        "DDoS": -0.02,
+        "DoS": -0.0113,
+        "Reconnaissance": 0.0113,
+        "Mirai": -0.0138
+      }
+    },
+    {
+      "feature": "bwd_iat_mean",
+      "rows": 1747183,
+      "eta": 0.03,
+      "eta_rank": 0.8443,
+      "r_attack": -0.03,
+      "by_type": {
+        "Normal": 0.03,
+        "DDoS": -0.0162,
+        "DoS": -0.0115,
+        "Reconnaissance": -0.0114,
+        "Mirai": -0.011
+      }
+    },
+    {
+      "feature": "total_length_bwd_packets",
+      "rows": 1747183,
+      "eta": 0.0297,
+      "eta_rank": 0.8555,
+      "r_attack": -0.0297,
+      "by_type": {
+        "Normal": 0.0297,
+        "DDoS": -0.016,
+        "DoS": -0.0114,
+        "Reconnaissance": -0.0113,
+        "Mirai": -0.0109
+      }
+    },
+    {
+      "feature": "fwd_iat_mean",
+      "rows": 1747183,
+      "eta": 0.0271,
+      "eta_rank": 0.7586,
+      "r_attack": -0.0256,
+      "by_type": {
+        "Normal": 0.0256,
+        "DDoS": -0.0173,
+        "DoS": -0.0111,
+        "Reconnaissance": -0.0015,
+        "Mirai": -0.0118
+      }
+    },
+    {
+      "feature": "fwd_iat_min",
+      "rows": 1747183,
+      "eta": 0.0266,
+      "eta_rank": 0.6474,
+      "r_attack": -0.0182,
+      "by_type": {
+        "Normal": 0.0182,
+        "DDoS": -0.0166,
+        "DoS": -0.0115,
+        "Reconnaissance": 0.011,
+        "Mirai": -0.0114
+      }
+    },
+    {
+      "feature": "bwd_iat_std",
+      "rows": 1747183,
+      "eta": 0.0255,
+      "eta_rank": 0.844,
+      "r_attack": -0.0255,
+      "by_type": {
+        "Normal": 0.0255,
+        "DDoS": -0.0138,
+        "DoS": -0.0098,
+        "Reconnaissance": -0.0097,
+        "Mirai": -0.0093
+      }
+    },
+    {
+      "feature": "fwd_iat_std",
+      "rows": 1747183,
+      "eta": 0.0216,
+      "eta_rank": 0.7703,
+      "r_attack": -0.0209,
+      "by_type": {
+        "Normal": 0.0209,
+        "DDoS": -0.0137,
+        "DoS": -0.0079,
+        "Reconnaissance": -0.0031,
+        "Mirai": -0.0094
+      }
+    },
+    {
+      "feature": "urg_count",
+      "rows": 1747183,
+      "eta": 0.0132,
+      "eta_rank": 0.015,
+      "r_attack": 0.005,
+      "by_type": {
+        "Normal": -0.005,
+        "DDoS": -0.0015,
+        "DoS": -0.0011,
+        "Reconnaissance": 0.0132,
+        "Mirai": -0.001
+      }
+    },
+    {
+      "feature": "bwd_iat_min",
+      "rows": 1747183,
+      "eta": 0.0111,
+      "eta_rank": 0.8443,
+      "r_attack": -0.0111,
+      "by_type": {
+        "Normal": 0.0111,
+        "DDoS": -0.006,
+        "DoS": -0.0043,
+        "Reconnaissance": -0.0042,
+        "Mirai": -0.004
+      }
+    },
+    {
+      "feature": "ece_flag_number",
+      "rows": 1747183,
+      "eta": 0.0101,
+      "eta_rank": 0.0101,
+      "r_attack": 0.0038,
+      "by_type": {
+        "Normal": -0.0038,
+        "DDoS": -0.0011,
+        "DoS": -0.0008,
+        "Reconnaissance": 0.0101,
+        "Mirai": -0.0008
+      }
+    },
+    {
+      "feature": "cwr_flag_number",
+      "rows": 1747183,
+      "eta": 0.0101,
+      "eta_rank": 0.0101,
+      "r_attack": 0.0038,
+      "by_type": {
+        "Normal": -0.0038,
+        "DDoS": -0.0011,
+        "DoS": -0.0008,
+        "Reconnaissance": 0.0101,
+        "Mirai": -0.0008
+      }
+    },
+    {
+      "feature": "DHCP",
+      "rows": 1747183,
+      "eta": 0.0071,
+      "eta_rank": 0.0071,
+      "r_attack": 0.0027,
+      "by_type": {
+        "Normal": -0.0027,
+        "DDoS": -0.0008,
+        "DoS": -0.0006,
+        "Reconnaissance": 0.0071,
+        "Mirai": -0.0005
+      }
+    },
+    {
+      "feature": "IRC",
+      "rows": 1747183,
+      "eta": 0.0047,
+      "eta_rank": 0.0047,
+      "r_attack": 0.0018,
+      "by_type": {
+        "Normal": -0.0018,
+        "DDoS": -0.0005,
+        "DoS": -0.0004,
+        "Reconnaissance": 0.0047,
+        "Mirai": -0.0004
+      }
+    },
+    {
+      "feature": "DNS",
+      "rows": 1747183,
+      "eta": 0.0027,
+      "eta_rank": 0.0027,
+      "r_attack": 0.001,
+      "by_type": {
+        "Normal": -0.001,
+        "DDoS": -0.0003,
+        "DoS": -0.0002,
+        "Reconnaissance": 0.0027,
+        "Mirai": -0.0002
+      }
+    },
+    {
+      "feature": "ack_flag_number",
+      "rows": 1747183,
+      "eta": null,
+      "eta_rank": null,
+      "r_attack": null,
+      "by_type": {
+        "Normal": null,
+        "DDoS": null,
+        "DoS": null,
+        "Reconnaissance": null,
+        "Mirai": null
+      }
+    },
+    {
+      "feature": "ack_count",
+      "rows": 1747183,
+      "eta": null,
+      "eta_rank": null,
+      "r_attack": null,
+      "by_type": {
+        "Normal": null,
+        "DDoS": null,
+        "DoS": null,
+        "Reconnaissance": null,
+        "Mirai": null
+      }
+    },
+    {
+      "feature": "SMTP",
+      "rows": 1747183,
+      "eta": null,
+      "eta_rank": null,
+      "r_attack": null,
+      "by_type": {
+        "Normal": null,
+        "DDoS": null,
+        "DoS": null,
+        "Reconnaissance": null,
+        "Mirai": null
+      }
+    },
+    {
+      "feature": "ARP",
+      "rows": 1747183,
+      "eta": null,
+      "eta_rank": null,
+      "r_attack": null,
+      "by_type": {
+        "Normal": null,
+        "DDoS": null,
+        "DoS": null,
+        "Reconnaissance": null,
+        "Mirai": null
+      }
+    },
+    {
+      "feature": "IPv",
+      "rows": 1747183,
+      "eta": null,
+      "eta_rank": null,
+      "r_attack": null,
+      "by_type": {
+        "Normal": null,
+        "DDoS": null,
+        "DoS": null,
+        "Reconnaissance": null,
+        "Mirai": null
+      }
+    },
+    {
+      "feature": "LLC",
+      "rows": 1747183,
+      "eta": null,
+      "eta_rank": null,
+      "r_attack": null,
+      "by_type": {
+        "Normal": null,
+        "DDoS": null,
+        "DoS": null,
+        "Reconnaissance": null,
+        "Mirai": null
+      }
+    }
+  ]
+}

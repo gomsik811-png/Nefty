@@ -1,0 +1,161 @@
+/* Scope spacing and presentation to the local Nefty dashboard. */
+[data-testid="stMainBlockContainer"] {
+  max-width: none;
+  padding: 2.25rem clamp(1.15rem, 2.7vw, 3rem) 3rem;
+}
+[data-testid="stSidebarUserContent"] {
+  padding-inline: 1.15rem;
+}
+[data-testid="stSidebar"] h2 {
+  font-size: 1.55rem;
+}
+[data-testid="stHeader"] {
+  background: transparent;
+}
+[data-testid="stAppDeployButton"] {
+  display: none;
+}
+[data-testid="stMainBlockContainer"] h1 {
+  font-size: clamp(2.1rem, 3vw, 2.95rem);
+  letter-spacing: -0.035em;
+  padding: 0;
+}
+[data-testid="stMainBlockContainer"] h3 {
+  font-size: 1.35rem;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  padding: 0;
+}
+.nefty-header {
+  display: grid;
+  gap: 0.32rem;
+  border-left: 3px solid #22d3ee;
+  padding-left: 0.9rem;
+}
+.nefty-header h1, .nefty-header p { margin: 0; }
+.nefty-header h1 { line-height: 1.12; }
+.nefty-header p { color: #afbed0; }
+.st-key-nefty_replay,
+.st-key-nefty_replay_ready,
+.st-key-nefty_plot,
+.st-key-nefty_detail,
+.st-key-nefty_window {
+  background: #131e2c;
+  border-radius: 0.8rem;
+}
+.st-key-nefty_replay_ready {
+  min-height: clamp(18rem, 46vh, 26rem);
+  padding: clamp(1.25rem, 3.4vw, 3rem);
+  justify-content: center;
+  background: radial-gradient(ellipse at 11% 0%, #193645, transparent 76%), #131e2c;
+}
+[data-testid="stMainBlockContainer"] .st-key-nefty_replay_ready h3 {
+  font-size: clamp(2.15rem, 3.8vw, 3rem);
+  line-height: 1.14;
+}
+.st-key-nefty_replay_ready [data-testid="stText"] {
+  color: #dce6f2;
+  font-size: 1.13rem;
+}
+.st-key-nefty_replay_ready [data-testid="stButton"] button {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+}
+.st-key-nefty_plot,
+.st-key-nefty_detail {
+  height: 100%;
+}
+.st-key-nefty_detail strong {
+  font-variant-numeric: tabular-nums;
+}
+.nefty-trend-stat {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 0.8rem;
+  color: #b6c5d6;
+  font-size: 0.96rem;
+}
+.nefty-trend-stat strong {
+  color: #4de3f5;
+  font-size: 2.05rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.st-key-nefty_trend_chart svg.marks {
+  max-width: 100%;
+  height: auto;
+}
+.st-key-nefty_summary {
+  container: nefty-summary / inline-size;
+}
+.st-key-nefty_type_totals {
+  container: nefty-types / inline-size;
+  gap: 0.45rem;
+}
+.st-key-nefty_type_totals [data-testid="stMetric"] {
+  padding: 0.55rem 0.75rem;
+  background: #131e2c;
+  border-color: #27384b;
+  border-radius: 0.6rem;
+}
+.st-key-nefty_type_totals [data-testid="stMetricValue"] {
+  font-size: clamp(1.15rem, 1.6vw, 1.55rem);
+  font-variant-numeric: tabular-nums;
+}
+.st-key-nefty_window {
+  padding: 0.9rem 1rem;
+}
+.st-key-nefty_analysis {
+  container: nefty-analysis / inline-size;
+}
+.st-key-nefty_replay {
+  container: nefty-replay / inline-size;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+}
+.st-key-nefty_replay [data-testid="stText"],
+.st-key-nefty_replay_ready [data-testid="stText"] { overflow-wrap: anywhere; white-space: normal; }
+.st-key-nefty_summary [data-testid="stMetric"] {
+  background: #131e2c;
+  border-color: #27384b;
+  border-radius: 0.8rem;
+}
+.st-key-nefty_summary [data-testid="stMetricValue"] {
+  font-size: clamp(1.6rem, 2.25vw, 2.2rem);
+  font-variant-numeric: tabular-nums;
+}
+.st-key-nefty_summary [data-testid="stColumn"]:nth-child(2) [data-testid="stMetricValue"] {
+  color: #fda4af;
+}
+.st-key-nefty_summary [data-testid="stColumn"]:nth-child(3) [data-testid="stMetricValue"] {
+  color: #fcd38a;
+}
+@container nefty-summary (max-width: 600px) {
+  .st-key-nefty_summary [data-testid="stHorizontalBlock"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .st-key-nefty_summary [data-testid="stColumn"] { width: auto; min-width: 0; }
+}
+@container nefty-types (max-width: 650px) {
+  .st-key-nefty_type_totals [data-testid="stHorizontalBlock"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    gap: 0.55rem;
+  }
+  .st-key-nefty_type_totals [data-testid="stColumn"] { width: auto; min-width: 0; }
+}
+@container nefty-analysis (max-width: 760px) {
+  .st-key-nefty_analysis [data-testid="stHorizontalBlock"] { flex-direction: column; }
+  .st-key-nefty_analysis [data-testid="stColumn"] { width: 100%; flex: 1 1 auto; }
+}
+@container nefty-replay (max-width: 735px) {
+  .st-key-nefty_replay [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]) { flex-direction: column; }
+  .st-key-nefty_replay [data-testid="stColumn"] { width: 100%; flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding: 2.65rem 0.9rem 2rem; }
+  .st-key-nefty_replay_ready { min-height: 15rem; }
+}
