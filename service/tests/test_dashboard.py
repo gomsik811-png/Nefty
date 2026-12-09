@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pandas as pd
 
-from app import history_csv, summarize
+from app import BASELINE_THRESHOLD, LIVE_SOURCE, history_csv, risk_status, summarize
 from inference import (
     BATCH_AVERAGE_TIMING,
     ENDPOINT_LABELS,
@@ -55,6 +55,20 @@ class ModelProfileTests(unittest.TestCase):
                 FlowModel.load(directory, expected_run_id="approved", expected_split="split_v3")
 
         deserialize.assert_not_called()
+
+
+class LiveSourceTests(unittest.TestCase):
+    def test_live_source_follows_the_recorded_scenario_with_both_models(self):
+        for name in ("split_v3", "split_v2"):
+            with self.subTest(profile=name), patch.dict(os.environ, {"NEFTY_MODEL_PROFILE": name}):
+                profile = get_model_profile()
+                model = FlowModel.load(profile.model_directory, expected_run_id=profile.run_id,
+                                       expected_split=profile.split_version)
+                result = model.predict(read_flows(LIVE_SOURCE, model.features))
+                status = pd.Series(risk_status(result["공격 점수"], BASELINE_THRESHOLD))
+                self.assertEqual(len(result), 60)
+                self.assertEqual(status.value_counts().to_dict(), {"공격 의심": 40, "정상": 20})
+                self.assertEqual(int(result["예측 유형"].eq(result["실제 유형"]).sum()), 58)
 
 
 class DashboardInputTests(unittest.TestCase):

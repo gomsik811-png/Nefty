@@ -256,33 +256,50 @@ class PortfolioPageTests(unittest.TestCase):
                 app = self.run_home()
         self.assertIn("pf_play_demo", {button.key for button in app.button})
 
-    def assert_dashboard_replay(self, run_id, analyzed):
+    def open_dashboard(self, run_id):
         app = self.run_home()
         app.button(key="pf_play_cover").click().run()
         self.assertFalse(app.exception, app.exception)
         self.assertFalse(app.error, app.error)
         self.assertTrue(any(run_id in caption.value for caption in app.caption))
+        return app
 
-        sample_button = next(button for button in app.button if button.label == "테스트 샘플 불러오기")
-        sample_button.click().run()
-        analyze_button = next(button for button in app.button if button.label == "전체 분석")
-        analyze_button.click().run()
+    def assert_live_detection(self, run_id):
+        app = self.open_dashboard(run_id)
+        self.assertEqual([button.label for button in app.button], ["탐지 시작", "초기화"])
+        self.assertEqual(len(app.get("file_uploader")), 0)
 
+        next(button for button in app.button if button.label == "탐지 시작").click().run()
         self.assertFalse(app.exception, app.exception)
         self.assertFalse(app.error, app.error)
-        self.assertEqual(app.session_state["cursor"], analyzed)
+        self.assertTrue(app.session_state["running"])
+        self.assertEqual(app.session_state["cursor"], 1)
         metrics = {metric.label: metric.value for metric in app.metric}
-        self.assertEqual(metrics["분석한 Flow"], f"{analyzed}건")
-        self.assertEqual(metrics["공격 의심"], "80건")
+        self.assertEqual(metrics["수신 Flow"], "1건")
+        self.assertIn("정상", metrics)
+        self.assertEqual([expander.label for expander in app.expander if "정답" in expander.label],
+                         ["검증 · 정답 라벨과 비교"])
 
-    def test_dashboard_loads_and_analyzes_the_introduction_model_sample(self):
+        next(button for button in app.button if button.label == "일시 중지").click().run()
+        self.assertFalse(app.session_state["running"])
+        self.assertIn("탐지 시작", [button.label for button in app.button])
+
+    def test_dashboard_starts_live_detection_with_the_introduction_model(self):
         with patch.dict(os.environ):
             os.environ.pop("NEFTY_MODEL_PROFILE", None)
-            self.assert_dashboard_replay("20261204-0753_현우_lgbm_raw", 99)
+            os.environ.pop("NEFTY_ALLOW_UPLOAD", None)
+            self.assert_live_detection("20261204-0753_현우_lgbm_raw")
 
-    def test_dashboard_loads_and_analyzes_the_official_model_sample_when_selected(self):
+    def test_dashboard_starts_live_detection_with_the_official_model_when_selected(self):
         with patch.dict(os.environ, {"NEFTY_MODEL_PROFILE": "split_v2"}):
-            self.assert_dashboard_replay("20261202-0746_승민_lgbm_raw", 100)
+            os.environ.pop("NEFTY_ALLOW_UPLOAD", None)
+            self.assert_live_detection("20261202-0746_승민_lgbm_raw")
+
+    def test_csv_upload_returns_only_when_enabled(self):
+        with patch.dict(os.environ, {"NEFTY_ALLOW_UPLOAD": "1"}):
+            os.environ.pop("NEFTY_MODEL_PROFILE", None)
+            app = self.open_dashboard("20261204-0753_현우_lgbm_raw")
+        self.assertEqual(len(app.get("file_uploader")), 1)
 
 
 if __name__ == "__main__":
