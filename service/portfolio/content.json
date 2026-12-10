@@ -1079,7 +1079,7 @@
       "deck_pages": "17p",
       "title": "운영 흐름 6단계 중 3–6단계를 이번에 구현했다",
       "lead": "③ 2차 전처리 → ④ 모델 추론 → ⑤ 위험 판정 → ⑥ 대시보드가 이번 시연 범위입니다. ① 패킷 DB와 ② Flow 추출, 결과 DB(PostgreSQL)는 운영 확장 설계입니다.",
-      "image_caption": "네프티파이 시스템 구성도 (팀 draw.io) · 이미지를 누르면 크게 볼 수 있습니다.",
+      "image_caption": "팀 draw.io 구성도를 HTML로 옮긴 그림입니다. 빛나는 선이 이번 시연의 실제 흐름(실선)을 따라 운영자까지 이어지고, 점선은 운영 환경 설계 가정입니다.",
       "source": "[5] 넷프티 팀, 네프티파이 시스템 구성도 (draw.io) · 기능 명세 v0.3"
     },
     {
@@ -1580,6 +1580,90 @@
       ],
       "shared": "공동 업무: 통합 테스트, 결과보고서, 발표 및 시연 (WBS 5.1–5.3, 전원)",
       "source": "[5] 넷프티 팀, 네프티파이 WBS v3 (요약)"
+    },
+    {
+      "id": "appx_cols_a",
+      "kind": "html",
+      "layout": "glossary",
+      "chapter": "부록",
+      "deck_pages": "부록 A",
+      "title": "부록 A · 모델 입력 특성 69개 ① 규모 · TCP 플래그 · 프로토콜",
+      "lead": "모델은 Flow 하나를 69개 숫자 컬럼으로 봅니다. 카테고리별로 컬럼 이름과 의미를 정리했습니다. 이 장은 33개입니다.",
+      "areas": [
+        [
+          "트래픽 규모·속도",
+          "TCP 플래그"
+        ],
+        [
+          "프로토콜"
+        ]
+      ],
+      "tags": {
+        "중요도 상위": [
+          "total_bwd_packets",
+          "syn_flag_number",
+          "Magnitude",
+          "Min"
+        ],
+        "상수": [
+          "ack_flag_number",
+          "ack_count",
+          "SMTP",
+          "ARP",
+          "IPv",
+          "LLC"
+        ]
+      },
+      "legend": [
+        "**중요도 상위** LightGBM gain 상위 4개, 합쳐서 gain의 82%",
+        "**상수** split_v3 학습 데이터에서 값이 하나뿐인 컬럼",
+        "**보충** 데이터셋 문서에 정의가 없어 데이터 보고서에서 보충한 설명",
+        "**fwd · bwd** 송신 방향 · 수신(응답) 방향"
+      ],
+      "source": "[3] UIA-IOT-IDS Dataset V2 · [5] 넷프티 팀, 데이터 보고서 §3.2·§3.3 · 모델 입력 순서는 preprocess.json (split_v3)"
+    },
+    {
+      "id": "appx_cols_b",
+      "kind": "html",
+      "layout": "glossary",
+      "chapter": "부록",
+      "deck_pages": "부록 B",
+      "title": "부록 B · 모델 입력 특성 69개 ② 패킷 크기 · 방향별 통계 · 도착 간격",
+      "lead": "나머지 36개입니다. fwd · bwd 접두어가 붙은 컬럼은 같은 통계를 송신 · 수신 방향으로 나눠 잰 값입니다.",
+      "areas": [
+        [
+          "패킷 크기 통계",
+          "처리량",
+          "방향 비율"
+        ],
+        [
+          "방향별 패킷 수·크기",
+          "방향별 도착 간격"
+        ]
+      ],
+      "tags": {
+        "중요도 상위": [
+          "total_bwd_packets",
+          "syn_flag_number",
+          "Magnitude",
+          "Min"
+        ],
+        "상수": [
+          "ack_flag_number",
+          "ack_count",
+          "SMTP",
+          "ARP",
+          "IPv",
+          "LLC"
+        ]
+      },
+      "legend": [
+        "**중요도 상위** LightGBM gain 상위 4개, 합쳐서 gain의 82%",
+        "**상수** split_v3 학습 데이터에서 값이 하나뿐인 컬럼",
+        "**보충** 데이터셋 문서에 정의가 없어 데이터 보고서에서 보충한 설명",
+        "**fwd · bwd** 송신 방향 · 수신(응답) 방향"
+      ],
+      "source": "[3] UIA-IOT-IDS Dataset V2 · [5] 넷프티 팀, 데이터 보고서 §3.2·§3.3 · 모델 입력 순서는 preprocess.json (split_v3)"
     },
     {
       "id": "refs",

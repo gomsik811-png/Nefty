@@ -813,6 +813,65 @@ html:has(.st-key-pf_cover) {
     animation-range: entry 10% cover 40%;
   }
 }
+/* ── appendix · column glossary ───────────────────────────────────────── */
+.pf-gloss-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
+.pf-gloss-col { display: grid; gap: 0.9rem; }
+.pf-gloss {
+  padding: 0.95rem 1rem 0.7rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.pf-gloss header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+.pf-gloss h3 { margin: 0; font-size: 0.98rem; }
+.pf-gloss-count {
+  flex: none;
+  color: var(--pf-acc2);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #1f4a5a;
+  border-radius: 999px;
+  background: #10293a;
+}
+.pf-gloss-meaning { margin: 0; color: var(--pf-muted); font-size: 0.76rem; line-height: 1.5; }
+.pf-gloss-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.pf-gloss-table td { padding: 0.26rem 0; border-top: 1px solid #1f2e40; vertical-align: top; line-height: 1.45; }
+.pf-gloss-table td:first-child { width: 1%; white-space: nowrap; padding-right: 1.1rem; }
+.pf-gloss-table td:last-child { color: var(--pf-sub); }
+.pf-gloss-table code {
+  font-family: "JetBrains Mono", "D2Coding", "Consolas", ui-monospace, monospace;
+  font-size: 0.74rem;
+  color: var(--pf-text);
+}
+.pf-gloss-tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0 0.38rem;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #0b1a24;
+  background: var(--pf-acc);
+  vertical-align: 0.08em;
+}
+.pf-gloss-tag-sub { color: var(--pf-muted); background: transparent; border: 1px solid var(--pf-line); }
+.pf-gloss-tag-warn { color: var(--pf-warn); background: transparent; border: 1px solid #5a4424; }
+.pf-gloss-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.4rem;
+  color: var(--pf-muted);
+  font-size: 0.76rem;
+}
+
+/* ── architecture diagram frame ───────────────────────────────────────── */
+.st-key-pf_slide_arch iframe { border: 1px solid var(--pf-line); border-radius: 16px; background: #0f1926; }
+
 @keyframes pf-grow { from { transform: scaleX(0); } }
 @keyframes pf-ring { from { --pf-ring-fill: 0; } }
 
@@ -835,6 +894,7 @@ html:has(.st-key-pf_cover) {
 @media (max-width: 760px) {
   .pf-kpis, .pf-grid-2, .pf-grid-3, .pf-grid-4, .pf-grid-decisions, .pf-rules, .pf-steps { grid-template-columns: 1fr; }
   .pf-io { grid-template-columns: 1fr; }
+  .pf-gloss-grid { grid-template-columns: 1fr; }
   .pf-io-arrow { height: 1.6rem; }
   .pf-io-arrow::before { left: 50%; right: auto; top: 0.2rem; bottom: 0.4rem; width: 2px; height: auto; }
   .pf-io-arrow::after { left: 50%; right: auto; top: auto; bottom: 0.3rem; transform: translateX(-50%) rotate(135deg); }

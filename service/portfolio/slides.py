@@ -449,6 +449,53 @@ def team_body(slide: dict, content: dict) -> str:
     return f'<div class="pf-grid pf-grid-4">{members}</div><p class="pf-shared">{text(slide["shared"])}</p>'
 
 
+SUPPLEMENT_MARK = "[보충]"
+TAG_STYLES = {"보충": " pf-gloss-tag-sub", "상수": " pf-gloss-tag-warn"}
+SUPPLEMENT_TEXT = re.compile(r"\s*(?:\(데이터 보고서 \[보충\]\)|\[보충\])")
+
+
+def column_areas(content: dict) -> list[dict]:
+    """Return the feature groups of the column slide, the single source of column meanings."""
+    columns_slide = next(item for item in content["slides"] if item["id"] == "columns")
+    notes = columns_slide["feature_notes"]
+    return [dict(area, notes={name: notes[name] for name in area["columns"]}) for area in columns_slide["areas"]]
+
+
+def glossary_body(slide: dict, content: dict) -> str:
+    """Appendix: column-meaning tables for the feature groups named in the slide."""
+    areas = {area["name"]: area for area in column_areas(content)}
+    tags = {name: label for label, names in slide.get("tags", {}).items() for name in names}
+    columns = []
+    for column_names in slide["areas"]:
+        cards = []
+        for name in column_names:
+            cards.append(glossary_card(areas[name], tags))
+        columns.append(f'<div class="pf-gloss-col">{"".join(cards)}</div>')
+    legend = "".join(f"<li>{rich(item)}</li>" for item in slide.get("legend", []))
+    legend_html = f'<ul class="pf-gloss-legend">{legend}</ul>' if legend else ""
+    return f'<div class="pf-gloss-grid">{"".join(columns)}</div>{legend_html}'
+
+
+def glossary_card(area: dict, tags: dict) -> str:
+    """One feature group as a card with a column → meaning table."""
+    rows = []
+    for column in area["columns"]:
+        note = area["notes"][column]
+        supplement = SUPPLEMENT_MARK in note
+        meaning = text(SUPPLEMENT_TEXT.sub("", note).strip())
+        badges = "".join(
+            f'<span class="pf-gloss-tag{TAG_STYLES.get(kind, "")}">{text(kind)}</span>'
+            for kind in ([tags[column]] if column in tags else []) + (["보충"] if supplement else [])
+        )
+        rows.append(f'<tr><td><code>{text(column)}</code></td><td>{meaning}{badges}</td></tr>')
+    return (
+        f'<article class="pf-card pf-gloss"><header><h3>{text(area["name"])}</h3>'
+        f'<span class="pf-gloss-count">{len(area["columns"])}개</span></header>'
+        f'<p class="pf-gloss-meaning">{text(area["meaning"])}</p>'
+        f'<table class="pf-gloss-table"><tbody>{"".join(rows)}</tbody></table></article>'
+    )
+
+
 def refs_body(slide: dict, content: dict) -> str:
     items = []
     for ref in slide["refs"]:
@@ -480,6 +527,7 @@ BODIES = {
     "features": features_body,
     "limits": limits_body,
     "team": team_body,
+    "glossary": glossary_body,
     "refs": refs_body,
 }
 
