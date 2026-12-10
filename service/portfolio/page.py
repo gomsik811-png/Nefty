@@ -9,7 +9,7 @@ import streamlit as st
 from portfolio import slides
 from portfolio.architecture import DIAGRAM_HEIGHT, architecture_html
 from portfolio.content import (
-    ARCHITECTURE_PATH, STYLE_PATH, load_content, load_demo_summary, load_feature_correlation,
+    STYLE_PATH, load_content, load_demo_summary, load_feature_correlation,
 )
 
 DASHBOARD_PAGE = "app.py"
@@ -33,10 +33,6 @@ def render_cover(content: dict) -> None:
 def render_architecture(number: int, total: int, slide: dict) -> None:
     st.html(slides.slide_head_html(number, total, slide))
     st.iframe(architecture_html(), height=DIAGRAM_HEIGHT)
-    st.caption(slide["image_caption"])
-    if ARCHITECTURE_PATH.is_file():
-        with st.expander("원본 구성도 이미지 (draw.io)"):
-            st.image(str(ARCHITECTURE_PATH))
     st.html(slides.slide_tail_html(slide))
 
 

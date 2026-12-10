@@ -124,8 +124,10 @@ class AppendixAndDiagramTests(unittest.TestCase):
             with self.subTest(edge=edge.id):
                 self.assertIn(edge.target, nodes)
         steps = [edge_id for ids, _ in architecture.TIMELINE for edge_id in ids]
-        self.assertTrue(all(not edges[edge_id].design for edge_id in steps))
+        self.assertEqual(architecture.SOURCES[steps[0]], "shop")
+        self.assertEqual(edges[steps[0]].target, "pdb")
         self.assertEqual(edges[steps[-1]].target, "op")
+        self.assertTrue(all(architecture.SOURCES[edge_id] in nodes for edge_id in steps))
         document = architecture.architecture_html()
         self.assertEqual(document.count("<script>"), 1)
         self.assertIn("prefers-reduced-motion", document)

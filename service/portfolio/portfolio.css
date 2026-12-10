@@ -858,6 +858,8 @@ html:has(.st-key-pf_cover) {
 }
 .pf-gloss-tag-sub { color: var(--pf-muted); background: transparent; border: 1px solid var(--pf-line); }
 .pf-gloss-tag-warn { color: var(--pf-warn); background: transparent; border: 1px solid #5a4424; }
+.pf-member-outputs { margin: 0; padding-left: 1rem; display: grid; gap: 0.3rem; color: var(--pf-sub); font-size: 0.8rem; line-height: 1.5; }
+.pf-member-outputs b { color: var(--pf-text); }
 .pf-gloss-legend {
   margin: 0;
   padding: 0;

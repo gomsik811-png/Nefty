@@ -79,11 +79,12 @@ def missing_html(message: str) -> str:
 
 def slide_head_html(number: int, total: int, slide: dict, title: str | None = None) -> str:
     lead = f'<p class="pf-lead">{rich(slide["lead"])}</p>' if slide.get("lead") else ""
+    deck = f'<span class="pf-deck">발표 {text(slide["deck_pages"])}</span>' if slide.get("deck_pages") else ""
     return (
         f'<header class="pf-head" id="{anchor(slide["id"])}">'
         f'<div class="pf-kicker"><span class="pf-no">{number:02d}<small> / {total:02d}</small></span>'
         f'<span class="pf-chapter">{text(slide["chapter"])}</span>'
-        f'<span class="pf-deck">발표 {text(slide["deck_pages"])}</span></div>'
+        f'{deck}</div>'
         f'<h2 class="pf-title">{text(title or slide["title"])}</h2>{lead}</header>'
     )
 
@@ -439,11 +440,18 @@ def limits_body(slide: dict, content: dict) -> str:
     )
 
 
+def outputs_html(outputs: list[str]) -> str:
+    if not outputs:
+        return ""
+    return '<ul class="pf-member-outputs">' + "".join(f"<li>{rich(item)}</li>" for item in outputs) + "</ul>"
+
+
 def team_body(slide: dict, content: dict) -> str:
     members = "".join(
         f'<article class="pf-card pf-member"><div class="pf-avatar">{text(member["name"][-2:])}</div>'
         f'<div class="pf-member-role">{text(member["role"])}</div><h3>{text(member["name"])}</h3>'
-        f'<p>{text(member["work"])}</p><p class="pf-member-wbs">WBS {text(member["wbs"])}</p></article>'
+        f'<p>{text(member["work"])}</p>{outputs_html(member.get("outputs", []))}'
+        f'<p class="pf-member-wbs">WBS {text(member["wbs"])}</p></article>'
         for member in slide["members"]
     )
     return f'<div class="pf-grid pf-grid-4">{members}</div><p class="pf-shared">{text(slide["shared"])}</p>'

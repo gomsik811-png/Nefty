@@ -2,8 +2,8 @@
 
 The boxes, labels and arrows come from the team diagram (draw.io, 네프티파이 구성도).
 Solid arrows are the implemented demo path; dashed arrows are operating-environment
-design assumptions. A spark of "current" runs along the implemented path from the
-model bundle and the Flow CSV to the operator, then the loop starts again.
+design assumptions. A spark of "current" starts at the shop service and ① and runs
+through every stage to the operator, then the loop starts again.
 
 ``st.html`` strips SVG, so the page embeds this document with ``st.iframe``.
 The module uses only the standard library.
@@ -160,14 +160,26 @@ EDGES = (
     Edge("e_rdb_dash", (_r("rdb"), (872, N["rdb"].cy), (872, N["dash"].bottom)), "조회", (851, N["rdb"].cy), "dash", True),
 )
 
+# Where each edge starts, so the start node lights up when the current leaves it.
+SOURCES = {
+    "e_shop": "shop", "e_pdb": "pdb", "e_ext": "ext", "e_ftab": "ftab", "e_csv": "csv",
+    "e_p3": "p3", "e_p4": "p4", "e_p5_hist": "p5", "e_p5_dash": "p5", "e_hist_dash": "hist",
+    "e_hist_win": "hist", "e_win_dash": "win", "e_dash_op": "dash", "e_model": "bundle",
+}
+
 # Animation timeline: each step lights its edges together, then the next step starts.
+# It starts at the shop and ① like the full operating flow; the dashed (not yet
+# implemented) stages are part of the run, and the Flow CSV joins at ③ as their stand-in.
 TIMELINE = (
-    (("e_model",), 1300),
-    (("e_csv",), 650),
-    (("e_p3",), 520),
+    (("e_shop",), 650),
+    (("e_pdb",), 600),
+    (("e_ext",), 600),
+    (("e_ftab", "e_csv"), 900),
+    (("e_p3", "e_model"), 650),
     (("e_p4",), 520),
     (("e_p5_hist", "e_p5_dash"), 900),
-    (("e_hist_dash",), 520),
+    (("e_hist_dash", "e_hist_win"), 520),
+    (("e_win_dash",), 450),
     (("e_dash_op",), 600),
 )
 
@@ -240,7 +252,7 @@ def _edge(edge: Edge) -> str:
     cls = "edge" + (" design" if edge.design else " live")
     d = _path(edge.points)
     return (
-        f'<g class="{cls}" id="{edge.id}" data-target="{edge.target}">'
+        f'<g class="{cls}" id="{edge.id}" data-target="{edge.target}" data-source="{SOURCES.get(edge.id, "")}">'
         f'<path class="wire" d="{d}" marker-end="url(#{"arrow-d" if edge.design else "arrow"})"/>'
         f'<path class="flow" d="{d}"/></g>'
     )
@@ -307,13 +319,14 @@ svg { display: block; width: 100%%; height: auto; max-height: calc(100vh - 4px);
 .edge .wire { fill: none; stroke: #3c5772; stroke-width: 1.6; transition: stroke .3s; }
 .edge.design .wire { stroke: #33465b; stroke-dasharray: 5 5; }
 .edge .flow { fill: none; stroke: none; }
-.edge.live.on .wire { stroke: %(acc)s; }
-.edge.live.on .flow { stroke: %(acc2)s; stroke-width: 2.6; stroke-dasharray: 2 14; animation: run .55s linear infinite; filter: url(#glow); }
+.edge.on .wire { stroke: %(acc)s; }
+.edge.design.on .wire { stroke: #2aa7bd; }
+.edge.on .flow { stroke: %(acc2)s; stroke-width: 2.6; stroke-dasharray: 2 14; animation: run .55s linear infinite; filter: url(#glow); }
 .elabel rect { fill: %(bg)s; stroke: #22344a; }
 .elabel text { fill: %(muted)s; font-size: 10px; }
 .elabel.on rect { stroke: #1f6b7d; }
 .elabel.on text { fill: %(acc2)s; }
-.node.lit .shape { stroke: %(acc)s; fill: #12303d; filter: url(#glow-soft); }
+.node.lit .shape, .node.lit .rim { stroke: %(acc)s; fill: #12303d; filter: url(#glow-soft); }
 .node.lit .t-title { fill: #ffffff; }
 .op .body { fill: none; stroke: %(sub)s; stroke-width: 3; stroke-linecap: round; transition: stroke .35s; }
 .op .shape { fill: %(panel2)s; stroke: %(sub)s; stroke-width: 3; }
@@ -327,7 +340,7 @@ svg { display: block; width: 100%%; height: auto; max-height: calc(100vh - 4px);
 @keyframes run { to { stroke-dashoffset: -16; } }
 @keyframes halo { 0%% { opacity: .35; r: 20px; } 100%% { opacity: 0; r: 70px; } }
 @media (prefers-reduced-motion: reduce) {
-  .edge.live.on .flow, .op.lit .halo { animation: none; }
+  .edge.on .flow, .op.lit .halo { animation: none; }
 }
 """ % TOKENS
 
@@ -342,13 +355,14 @@ SCRIPT = """
     edge(id).classList.add('on'); node(edge(id).dataset.target).classList.add('lit');
     const tag = document.querySelector(`.elabel[data-edge="${id}"]`); if (tag) tag.classList.add('on');
   }));
-  if (still) { lightAll(); node('csv').classList.add('lit'); node('bundle').classList.add('lit'); return; }
+  if (still) { lightAll(); timeline.forEach(([ids]) => ids.forEach(id => { const s = edge(id).dataset.source; if (s) node(s).classList.add('lit'); })); return; }
   const reset = () => document.querySelectorAll('.on, .lit').forEach(el => el.classList.remove('on', 'lit'));
   const travel = (id, ms) => new Promise(done => {
     const g = edge(id), path = g.querySelector('.wire'), length = path.getTotalLength();
     const spark = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     spark.setAttribute('r', 4.5); spark.setAttribute('class', 'spark'); svg.appendChild(spark);
     g.classList.add('on');
+    if (g.dataset.source) node(g.dataset.source).classList.add('lit');
     const tag = document.querySelector(`.elabel[data-edge="${id}"]`); if (tag) tag.classList.add('on');
     const t0 = performance.now();
     const step = now => {
@@ -363,9 +377,7 @@ SCRIPT = """
   const run = async () => {
     for (;;) {
       reset();
-      node('bundle').classList.add('lit');
       for (const [ids, ms] of timeline) {
-        if (ids[0] === 'e_csv') node('csv').classList.add('lit');
         await Promise.all(ids.map(id => travel(id, ms)));
       }
       await wait(2600);
