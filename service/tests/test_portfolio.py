@@ -277,12 +277,18 @@ class PortfolioPageTests(unittest.TestCase):
         metrics = {metric.label: metric.value for metric in app.metric}
         self.assertEqual(metrics["수신 Flow"], "1건")
         self.assertIn("정상", metrics)
+        self.assertTrue(any("구간 집계 1/10건" in item.value for item in app.markdown))
+        self.assertIsNone(app.selectbox(key="detail_flow").value)
         self.assertEqual([expander.label for expander in app.expander if "정답" in expander.label],
                          ["검증 · 정답 라벨과 비교"])
 
         next(button for button in app.button if button.label == "일시 중지").click().run()
         self.assertFalse(app.session_state["running"])
-        self.assertIn("탐지 시작", [button.label for button in app.button])
+        paused_cursor = app.session_state["cursor"]
+        next(button for button in app.button if button.label == "탐지 재개").click().run()
+        self.assertFalse(app.exception, app.exception)
+        self.assertTrue(app.session_state["running"])
+        self.assertEqual(app.session_state["cursor"], paused_cursor + 1)
 
     def test_dashboard_starts_live_detection_with_the_introduction_model(self):
         with patch.dict(os.environ):

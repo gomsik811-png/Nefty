@@ -44,7 +44,7 @@
   border-radius: 0.8rem;
 }
 .st-key-nefty_replay_ready {
-  min-height: clamp(18rem, 46vh, 26rem);
+  min-height: clamp(15rem, 34vh, 21rem);
   padding: clamp(1.25rem, 3.4vw, 3rem);
   justify-content: center;
   background: radial-gradient(ellipse at 11% 0%, #193645, transparent 76%), #131e2c;
@@ -61,25 +61,26 @@
   min-height: 2.75rem;
   padding-inline: 1rem;
 }
+:is(.st-key-nefty_replay_ready, .st-key-nefty_replay) [data-testid="stBaseButton-primary"] {
+  background: #22d3ee;
+  border-color: #22d3ee;
+  color: #092330;
+  font-weight: 650;
+}
+:is(.st-key-nefty_replay_ready, .st-key-nefty_replay) [data-testid="stBaseButton-primary"]:hover {
+  background: #67e8f9;
+  border-color: #67e8f9;
+  color: #092330;
+}
+:is(.st-key-nefty_replay_ready, .st-key-nefty_replay) [data-testid="stBaseButton-primary"]:focus-visible {
+  outline: 2px solid #ecf3fb;
+  outline-offset: 3px;
+}
 .st-key-nefty_plot,
 .st-key-nefty_detail {
   height: 100%;
 }
 .st-key-nefty_detail strong {
-  font-variant-numeric: tabular-nums;
-}
-.nefty-trend-stat {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: 0.8rem;
-  color: #b6c5d6;
-  font-size: 0.96rem;
-}
-.nefty-trend-stat strong {
-  color: #4de3f5;
-  font-size: 2.05rem;
-  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 .st-key-nefty_trend_chart svg.marks {
@@ -105,6 +106,9 @@
 }
 .st-key-nefty_window {
   padding: 0.9rem 1rem;
+}
+.st-key-nefty_window [data-testid="stVerticalBlock"] {
+  gap: 0.35rem;
 }
 .st-key-nefty_analysis {
   container: nefty-analysis / inline-size;

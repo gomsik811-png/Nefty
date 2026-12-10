@@ -1,0 +1,86 @@
+[data-testid="stMain"]:has(.st-key-nefty_screen_spec) [data-testid="stMainBlockContainer"] {
+  max-width: 104rem;
+  padding: 2.25rem clamp(1rem, 2.65vw, 3.6rem) 2.5rem;
+}
+
+[data-testid="stAppViewContainer"]:has(.st-key-nefty_screen_spec) [data-testid="stAppDeployButton"] {
+  display: none;
+}
+
+.st-key-nefty_screen_spec {
+  container: nefty-spec / inline-size;
+  gap: 0.8rem;
+}
+
+.nefty-spec-heading {
+  border-inline-start: 3px solid #22d3ee;
+  padding-inline-start: 0.95rem;
+}
+.nefty-spec-heading h1 {
+  font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+  padding: 0;
+}
+.st-key-nefty_screen_spec [data-testid="stSelectbox"] { max-width: 24rem; }
+.nefty-spec-capture { margin: 0; }
+.nefty-spec-image {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #27384b;
+  border-radius: 0.65rem;
+  background: #131e2c;
+}
+.nefty-spec-image img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  height: auto;
+}
+.nefty-spec-outline {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid #36e5f4;
+  border-radius: 0.36rem;
+  box-shadow: 0 0 0 1px #0e1724;
+  pointer-events: none;
+}
+.nefty-spec-capture figcaption {
+  margin-top: 0.5rem;
+  color: #afbed0;
+  font-size: 0.88rem;
+}
+
+.st-key-nefty_spec_explanation {
+  border-color: #27384b;
+  border-radius: 0.65rem;
+  background-color: #131e2c;
+  gap: 0.45rem;
+}
+.st-key-nefty_spec_explanation h3 {
+  font-size: 1.25rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  word-break: keep-all;
+}
+.nefty-spec-notes {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.75rem 0 0;
+}
+.nefty-spec-notes dt {
+  margin-bottom: 0.26rem;
+  color: #8ae9ef;
+  font-weight: 650;
+}
+.nefty-spec-notes dd {
+  margin: 0;
+  color: #d5e2ee;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  word-break: keep-all;
+}
+
+@container nefty-spec (max-width: 680px) {
+  .st-key-nefty_spec_panels [data-testid="stHorizontalBlock"] { flex-direction: column; }
+  .st-key-nefty_spec_panels [data-testid="stColumn"] { width: 100%; flex: 1 1 auto; }
+}

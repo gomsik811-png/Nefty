@@ -39,12 +39,12 @@ def test_u3a_matching_bundle_loads(directory, run_id, split):
 
 
 def test_u3b_wrong_split_is_rejected():
-    with pytest.raises(ValueError, match="필요한 데이터 분할은 split_v2"):
+    with pytest.raises(ValueError, match="데이터 분할 불일치.*split_v2"):
         FlowModel.load(ARTIFACTS_0753, expected_run_id=RUN_0753, expected_split="split_v2")
 
 
 def test_u3c_wrong_run_id_is_rejected():
-    with pytest.raises(ValueError, match="필요한 학습 결과는"):
+    with pytest.raises(ValueError, match="모델 실행 ID 불일치"):
         FlowModel.load(ARTIFACTS_0746, expected_run_id=RUN_0753, expected_split="split_v2")
 
 
@@ -57,7 +57,7 @@ def test_u3d_class_order_is_rejected_before_reading_model(bundle_copy, monkeypat
         raise AssertionError("전처리 명세가 틀렸는데 모델 파일을 읽었다")
     monkeypatch.setattr(inference.joblib, "load", must_not_load)
 
-    with pytest.raises(ValueError, match="raw · 69개 특성 · 5개 클래스 순서"):
+    with pytest.raises(ValueError, match="raw, 특성 69개, 클래스 5종"):
         FlowModel.load(directory, expected_run_id=RUN_0746, expected_split="split_v2")
 
 
@@ -66,5 +66,5 @@ def test_u3e_feature_order_mismatch_with_model_is_rejected(bundle_copy):
         prep["features"][0], prep["features"][1] = prep["features"][1], prep["features"][0]
     directory = bundle_copy(swap_first_two)
 
-    with pytest.raises(ValueError, match="클래스 또는 입력 컬럼이 일치하지 않아요"):
+    with pytest.raises(ValueError, match="클래스 또는 입력 컬럼 불일치"):
         FlowModel.load(directory, expected_run_id=RUN_0746, expected_split="split_v2")
