@@ -42,7 +42,7 @@ class ModelProfileTests(unittest.TestCase):
 
     def test_unknown_profile_does_not_fall_back_to_the_official_model(self):
         with patch.dict(os.environ, {"NEFTY_MODEL_PROFILE": "unknown"}):
-            with self.assertRaisesRegex(ValueError, "NEFTY_MODEL_PROFILE.*split_v2.*split_v3.*unknown"):
+            with self.assertRaisesRegex(ValueError, "NEFTY_MODEL_PROFILE.*unknown.*split_v2.*split_v3"):
                 get_model_profile()
 
     @patch("inference.joblib.load")
@@ -160,7 +160,7 @@ class DashboardInputTests(unittest.TestCase):
         self.assertEqual(result.loc["DDoS", "재현율"], 0)
 
     def test_invalid_replay_order_reports_input_error(self):
-        with self.assertRaisesRegex(ValueError, "재생 순번이 중복"):
+        with self.assertRaisesRegex(ValueError, "재생 순번 중복"):
             self.read("Duration,Number,replay_order\n1,3,1\n2,7,1\n")
 
     def test_csv_export_preserves_untrusted_metadata_as_text(self):

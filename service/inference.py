@@ -65,7 +65,7 @@ def get_model_profile(default: str = "split_v2") -> ModelProfile:
     name = getenv("NEFTY_MODEL_PROFILE", default)
     if name not in MODEL_PROFILES:
         choices = ", ".join(MODEL_PROFILES)
-        raise ValueError(f"NEFTY_MODEL_PROFILE은 {choices} 중 하나로 설정해 주세요. 현재 값: {name!r}")
+        raise ValueError(f"NEFTY_MODEL_PROFILE 설정 오류: {name!r} · 지원 값 {choices}")
     return MODEL_PROFILES[name]
 
 
@@ -79,17 +79,17 @@ class FlowModel:
     def load(cls, directory: Path, *, expected_run_id: str | None = None, expected_split: str = "split_v2"):
         run = json.loads((directory / "run_info.json").read_text(encoding="utf-8"))
         if not isinstance(run, dict):
-            raise ValueError("모델 실행 정보의 형식을 확인해 주세요.")
+            raise ValueError("모델 실행 정보 형식 오류")
         if expected_run_id is not None and run.get("run_id") != expected_run_id:
             found = run.get("run_id") or "기록 없음"
-            raise ValueError(f"필요한 학습 결과는 {expected_run_id}이에요. 현재 학습 결과: {found}")
+            raise ValueError(f"모델 실행 ID 불일치 · 필요 {expected_run_id} · 현재 {found}")
         if run.get("split_version") != expected_split:
             found = run.get("split_version") or "기록 없음"
-            raise ValueError(f"필요한 데이터 분할은 {expected_split}이에요. 현재 데이터 분할: {found}")
+            raise ValueError(f"데이터 분할 불일치 · 필요 {expected_split} · 현재 {found}")
 
         preprocess = json.loads((directory / "preprocess.json").read_text(encoding="utf-8"))
         if not isinstance(preprocess, dict):
-            raise ValueError("모델 전처리 명세의 형식을 확인해 주세요.")
+            raise ValueError("모델 전처리 명세 형식 오류")
         features = preprocess.get("features")
         if (
             preprocess.get("preprocess_id") != "raw"
@@ -100,7 +100,7 @@ class FlowModel:
             or len(set(features)) != len(features)
             or set(features).intersection(META_COLUMNS)
         ):
-            raise ValueError("모델 전처리 명세가 raw · 69개 특성 · 5개 클래스 순서 조건과 일치하지 않아요.")
+            raise ValueError("전처리 명세 불일치 · raw, 특성 69개, 클래스 5종 순서 확인")
 
         estimator = joblib.load(directory / "model.joblib")
         if (
@@ -108,7 +108,7 @@ class FlowModel:
             or estimator.classes_.tolist() != list(range(len(LABEL_NAMES)))
             or estimator.feature_name_ != features
         ):
-            raise ValueError("모델 파일과 전처리 명세의 클래스 또는 입력 컬럼이 일치하지 않아요.")
+            raise ValueError("모델과 전처리 명세의 클래스 또는 입력 컬럼 불일치")
         return cls(estimator, preprocess, run)
 
     @property
@@ -164,25 +164,25 @@ def read_header(source):
 def read_flows(source, features: list[str]) -> pd.DataFrame:
     header = read_header(source)
     if not header:
-        raise ValueError("CSV의 첫 줄에 컬럼 이름이 필요해요.")
+        raise ValueError("CSV 헤더 누락 · 첫 줄에 컬럼 이름 필요")
     missing = [name for name in features if name not in header]
     if missing:
         raise ValueError(f"필수 특성 {len(missing)}개 누락: {', '.join(missing[:8])}")
     if len(set(header)) != len(header):
-        raise ValueError("CSV에 중복 컬럼 이름이 있어요.")
+        raise ValueError("중복 컬럼 이름")
 
     allowed = set(features).union(META_COLUMNS)
     text_columns = {name: "string" for name in ("timestamp", *TRUTH_COLUMNS, *ENDPOINT_LABELS) if name in header}
     data = pd.read_csv(source, usecols=lambda name: name in allowed, dtype=text_columns, encoding="utf-8-sig")
     if data.empty:
-        raise ValueError("CSV에 분석할 Flow가 없어요.")
+        raise ValueError("분석 대상 Flow 0건")
 
     raw = data.loc[:, features]
     numeric = raw.apply(pd.to_numeric, errors="coerce")
     invalid = numeric.isna() & raw.notna()
     if invalid.any().any():
         columns = invalid.columns[invalid.any()].tolist()
-        raise ValueError(f"숫자로 읽을 수 없는 특성 값이 있어요: {', '.join(columns[:8])}")
+        raise ValueError(f"숫자로 읽을 수 없는 특성 값: {', '.join(columns[:8])}")
     data.loc[:, features] = numeric
 
     if "replay_order" not in data:
@@ -190,9 +190,9 @@ def read_flows(source, features: list[str]) -> pd.DataFrame:
     order = pd.to_numeric(data["replay_order"], errors="coerce")
     values = order.to_numpy(dtype="float64", na_value=np.nan)
     if not np.isfinite(values).all() or (values < 1).any() or (values % 1 != 0).any():
-        raise ValueError("재생 순번은 1 이상의 정수여야 해요.")
+        raise ValueError("재생 순번 형식 오류 · 1 이상의 정수 필요")
     if order.duplicated().any():
-        raise ValueError("재생 순번이 중복됐어요.")
+        raise ValueError("재생 순번 중복")
     data["replay_order"] = order
 
     if "timestamp" not in data:

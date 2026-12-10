@@ -1,0 +1,51 @@
+# 실행: 2026-12-10T16:25:04+09:00 · 커밋 87465a1 (feature/명현-nefty-dashboard 기준) · Linux 6.18.58.1-microsoft-standard-WSL2
+# 명령: python -m pytest tests -v -s -p no:cacheprovider
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/linux_admin/Netfty/.worktrees/승민-test-update/service/.venv/bin/python
+rootdir: /home/linux_admin/Netfty/.worktrees/승민-test-update
+plugins: anyio-4.16.0
+collecting ... collected 31 items
+
+tests/integration/test_i1_pipeline.py::test_i1_demo_csv_flows_through_to_window_status PASSED
+tests/integration/test_i2_reference.py::test_i2_service_scores_match_reference[0746-split_v2] 
+I2 0746: 100건, 최대 차이 1.11e-16, 1e-5 초과 0건, 예측 유형 변경 0건
+PASSED
+tests/integration/test_i2_reference.py::test_i2_service_scores_match_reference[0753-split_v3] 
+I2 0753: 99건, 최대 차이 1.11e-16, 1e-5 초과 0건, 예측 유형 변경 0건
+PASSED
+tests/integration/test_i3_latency.py::test_i3_single_flow_p95_under_50ms 
+I3 x86_64 · 측정 3회 × 300건
+  1회: p50 4.03ms, p95 4.56ms
+  2회: p50 4.04ms, p95 4.22ms
+  3회: p50 4.04ms, p95 4.29ms
+  판정값(가운데): p50 4.04ms, p95 4.29ms, 오류 0건
+PASSED
+tests/unit/test_u1_split.py::test_u1a_group_stays_in_one_split_and_ratio_is_70_15_15 PASSED
+tests/unit/test_u1_split.py::test_u1b_class_with_few_groups_goes_to_train PASSED
+tests/unit/test_u1_split.py::test_u1c_same_input_gives_same_split PASSED
+tests/unit/test_u2_transform.py::test_u2a_column_order_follows_preprocess_and_meta_is_dropped PASSED
+tests/unit/test_u2_transform.py::test_u2b_inf_becomes_missing_and_other_values_stay PASSED
+tests/unit/test_u2_transform.py::test_u2c_missing_feature_raises PASSED
+tests/unit/test_u3_model_load.py::test_u3a_matching_bundle_loads[0746] PASSED
+tests/unit/test_u3_model_load.py::test_u3a_matching_bundle_loads[0753] PASSED
+tests/unit/test_u3_model_load.py::test_u3b_wrong_split_is_rejected PASSED
+tests/unit/test_u3_model_load.py::test_u3c_wrong_run_id_is_rejected PASSED
+tests/unit/test_u3_model_load.py::test_u3d_class_order_is_rejected_before_reading_model PASSED
+tests/unit/test_u3_model_load.py::test_u3e_feature_order_mismatch_with_model_is_rejected PASSED
+tests/unit/test_u4_risk.py::test_u4a_boundaries_at_threshold_70 PASSED
+tests/unit/test_u4_risk.py::test_u4b_threshold_90_turns_085_into_warning PASSED
+tests/unit/test_u4_risk.py::test_u4c_window_needs_10_flows_and_5_suspects PASSED
+tests/unit/test_u4_risk.py::test_u4d_tie_goes_to_latest_type PASSED
+tests/unit/test_u5_input.py::test_u5a_valid_csv_is_read_in_replay_order PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[1_empty] PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[2_header_only] PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[3_missing_rate] PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[4_duplicate_column] PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[5_text_in_rate] PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[6a_replay_order_zero] PASSED
+tests/unit/test_u5_input.py::test_u5b_bad_csv_is_rejected_with_reason[6b_replay_order_duplicate] PASSED
+tests/unit/test_u5_input.py::test_u5c_over_5mb_is_rejected PASSED
+tests/unit/test_u5_input.py::test_u5c_non_csv_name_is_rejected PASSED
+tests/unit/test_u5_input.py::test_u5c_valid_csv_is_returned_as_is PASSED
+
+============================== 31 passed in 7.19s ==============================
