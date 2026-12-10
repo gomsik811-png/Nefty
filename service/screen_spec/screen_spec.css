@@ -1,6 +1,6 @@
 [data-testid="stMain"]:has(.st-key-nefty_screen_spec) [data-testid="stMainBlockContainer"] {
   max-width: 104rem;
-  padding: 2.25rem clamp(1rem, 2.65vw, 3.6rem) 2.5rem;
+  padding: 2.25rem clamp(1rem, 2.65vw, 3.6rem) 3rem;
 }
 
 [data-testid="stAppViewContainer"]:has(.st-key-nefty_screen_spec) [data-testid="stAppDeployButton"] {
@@ -8,8 +8,9 @@
 }
 
 .st-key-nefty_screen_spec {
+  --spec-highlight: #ff5353;
   container: nefty-spec / inline-size;
-  gap: 0.8rem;
+  gap: 1.35rem;
 }
 
 .nefty-spec-heading {
@@ -20,12 +21,40 @@
   font-size: clamp(1.75rem, 3.2vw, 2.55rem);
   padding: 0;
 }
-.st-key-nefty_screen_spec [data-testid="stSelectbox"] { max-width: 24rem; }
-.nefty-spec-capture { margin: 0; }
+
+.nefty-spec-section {
+  border-top: 1px solid #27384b;
+  padding-top: 1rem;
+}
+.nefty-spec-section h2 {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  word-break: keep-all;
+}
+.nefty-spec-section .nefty-spec-caption {
+  margin: 0.32rem 0 0.95rem;
+  color: #afbed0;
+  font-size: 0.88rem;
+}
+
+.nefty-spec-story {
+  --story-gap: 1.85rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: var(--story-gap);
+}
+.nefty-spec-story .nefty-spec-figure {
+  align-self: start;
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
 .nefty-spec-image {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
-  border: 1px solid #27384b;
+  border: 1px solid #35485d;
   border-radius: 0.65rem;
   background: #131e2c;
 }
@@ -33,59 +62,96 @@
   position: absolute;
   display: block;
   max-width: none;
-  height: auto;
+  object-fit: fill;
+}
+.nefty-spec-context {
+  filter: blur(7px) brightness(0.47);
 }
 .nefty-spec-outline {
   position: absolute;
   box-sizing: border-box;
-  border: 4px solid #ff5353;
-  border-radius: 0.36rem;
-  box-shadow: 0 0 0 2px #271011;
+  left: var(--focus-left);
+  top: var(--focus-top);
+  width: var(--focus-width);
+  height: var(--focus-height);
+  border: 4px solid var(--spec-highlight);
+  border-radius: 0.3rem;
+  box-shadow: 0 0 0 1px #271011;
   pointer-events: none;
 }
-.nefty-spec-capture figcaption {
-  margin-top: 0.5rem;
-  color: #afbed0;
-  font-size: 0.88rem;
+.nefty-spec-connector {
+  position: absolute;
+  z-index: 1;
+  top: var(--focus-center-y);
+  left: calc(var(--focus-right) - 2px);
+  width: calc(100% - var(--focus-right) + var(--story-gap) + 2px);
+  height: 3px;
+  background: var(--spec-highlight);
+  box-shadow: 0 0 0 1px #291518;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.nefty-spec-connector::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 0.65rem;
+  height: 0.7rem;
+  background: var(--spec-highlight);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform: translateY(-50%);
 }
 
-.st-key-nefty_spec_explanation {
-  border-color: #27384b;
+.nefty-spec-explanation {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 1.15rem;
+  border: 1px solid #314459;
   border-radius: 0.65rem;
-  background-color: #131e2c;
-  gap: 0.45rem;
+  background: #131e2c;
 }
-.st-key-nefty_spec_explanation h3 {
-  font-size: 1.25rem;
-  margin: 0 0 0.9rem;
-  padding: 0;
-  word-break: keep-all;
-}
-.st-key-nefty_spec_explanation .nefty-spec-notes {
+.nefty-spec-explanation .nefty-spec-notes {
   display: grid;
-  gap: 1rem;
+  gap: 0.93rem;
   margin: 0;
-  padding: 0.75rem 0 0;
+  padding: 0;
 }
 .nefty-spec-notes dt {
-  margin-bottom: 0.26rem;
+  margin-bottom: 0.28rem;
   color: #8ae9ef;
   font-weight: 650;
 }
 .nefty-spec-notes dd {
   display: grid;
-  gap: 0.38rem;
+  gap: 0.35rem;
   margin: 0;
 }
 .nefty-spec-notes dd p {
   margin: 0;
   color: #d5e2ee;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   line-height: 1.48;
   word-break: keep-all;
 }
 
-@container nefty-spec (max-width: 680px) {
-  .st-key-nefty_spec_panels [data-testid="stHorizontalBlock"] { flex-direction: column; }
-  .st-key-nefty_spec_panels [data-testid="stColumn"] { width: 100%; flex: 1 1 auto; }
+@container nefty-spec (max-width: 700px) {
+  .nefty-spec-story {
+    grid-template-columns: minmax(0, 1fr);
+    --story-gap: 1.45rem;
+  }
+  .nefty-spec-connector {
+    top: calc(var(--focus-bottom) - 2px);
+    left: var(--focus-center-x);
+    width: 3px;
+    height: calc(100% - var(--focus-bottom) + var(--story-gap) + 2px);
+    transform: translateX(-50%);
+  }
+  .nefty-spec-connector::after {
+    top: auto;
+    bottom: -1px;
+    right: 50%;
+    transform: translateX(50%) rotate(90deg);
+  }
 }

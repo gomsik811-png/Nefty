@@ -1,4 +1,4 @@
-"""Interactive design reference for the Nefty monitoring dashboard."""
+"""Annotated screen reference for the Nefty monitoring dashboard."""
 
 from base64 import b64encode
 from dataclasses import dataclass
@@ -76,49 +76,56 @@ REGIONS = (
 )
 
 
-def render_preview(region: Region, zoom: bool) -> None:
+def render_region(region: Region) -> None:
     image = b64encode((ROOT / "screens" / region.image).read_bytes()).decode("ascii")
     left, top, width, height = region.box
-    frame_width, frame_height = SCREEN_WIDTH, SCREEN_HEIGHT
-    frame_left, frame_top = 0, 0
-    if zoom:
-        frame_height = min(SCREEN_HEIGHT, height + 100)
-        frame_width = min(SCREEN_WIDTH, max(width + 120, round(frame_height * 1.55)))
-        frame_left = max(0, min(left - (frame_width - width) // 2, SCREEN_WIDTH - frame_width))
-        frame_top = max(0, min(top - (frame_height - height) // 2, SCREEN_HEIGHT - frame_height))
-    outline = (
-        f"left:{(left - frame_left) / frame_width:.5%};top:{(top - frame_top) / frame_height:.5%};"
-        f"width:{width / frame_width:.5%};height:{height / frame_height:.5%}"
+    frame_height = min(SCREEN_HEIGHT, height + 92)
+    frame_width = min(SCREEN_WIDTH, max(width + 116, round(frame_height * 1.54)))
+    frame_left = max(0, min(left - (frame_width - width) // 2, SCREEN_WIDTH - frame_width))
+    frame_top = max(0, min(top - (frame_height - height) // 2, SCREEN_HEIGHT - frame_height))
+    focus_left, focus_top = left - frame_left, top - frame_top
+    focus = (
+        f"--focus-left:{focus_left / frame_width:.5%};--focus-top:{focus_top / frame_height:.5%};"
+        f"--focus-width:{width / frame_width:.5%};--focus-height:{height / frame_height:.5%};"
+        f"--focus-right:{(focus_left + width) / frame_width:.5%};"
+        f"--focus-bottom:{(focus_top + height) / frame_height:.5%};"
+        f"--focus-center-x:{(focus_left + width / 2) / frame_width:.5%};"
+        f"--focus-center-y:{(focus_top + height / 2) / frame_height:.5%}"
     )
     image_position = (
         f"left:{-frame_left / frame_width:.5%};top:{-frame_top / frame_height:.5%};"
-        f"width:{SCREEN_WIDTH / frame_width:.5%}"
+        f"width:{SCREEN_WIDTH / frame_width:.5%};height:{SCREEN_HEIGHT / frame_height:.5%}"
     )
+    clip = (
+        f"inset({top / SCREEN_HEIGHT:.5%} {(SCREEN_WIDTH - left - width) / SCREEN_WIDTH:.5%} "
+        f"{(SCREEN_HEIGHT - top - height) / SCREEN_HEIGHT:.5%} {left / SCREEN_WIDTH:.5%})"
+    )
+    labels_and_notes = (
+        ("기능", region.function),
+        ("설계 근거", region.reason),
+        ("운영자 기대 효과", region.benefit),
+    )
+    notes = "".join(
+        f"<div><dt>{label}</dt><dd>"
+        + "".join(f"<p>{escape(sentence)}</p>" for sentence in body.splitlines())
+        + "</dd></div>"
+        for label, body in labels_and_notes
+    )
+    image_source = f"data:image/jpeg;base64,{image}"
     st.html(
-        f'<figure class="nefty-spec-capture">'
+        f'<section class="nefty-spec-section" aria-label="{escape(region.title, quote=True)}">'
+        f'<h2>{escape(region.title)}</h2><p class="nefty-spec-caption">{escape(region.capture)}</p>'
+        '<div class="nefty-spec-story">'
+        f'<figure class="nefty-spec-figure" style="{focus}">'
         f'<div class="nefty-spec-image" style="aspect-ratio:{frame_width}/{frame_height}">'
-        f'<img src="data:image/jpeg;base64,{image}" alt="{escape(region.capture, quote=True)}" '
-        f'width="{SCREEN_WIDTH}" height="{SCREEN_HEIGHT}" style="{image_position}">'
-        f'<span class="nefty-spec-outline" style="{outline}" aria-hidden="true"></span>'
-        f'</div><figcaption>{escape(region.capture)}</figcaption></figure>'
+        f'<img class="nefty-spec-context" src="{image_source}" alt="" style="{image_position}">'
+        f'<img class="nefty-spec-detail" src="{image_source}" alt="{escape(region.capture, quote=True)}" '
+        f'style="{image_position};clip-path:{clip}">'
+        '<span class="nefty-spec-outline" aria-hidden="true"></span>'
+        '</div><span class="nefty-spec-connector" aria-hidden="true"></span></figure>'
+        f'<div class="nefty-spec-explanation"><dl class="nefty-spec-notes">{notes}</dl></div>'
+        "</div></section>"
     )
-
-
-def render_explanation(region: Region) -> None:
-    with st.container(border=True, key="nefty_spec_explanation"):
-        st.subheader(region.title)
-        items = (
-            ("기능", region.function),
-            ("설계 근거", region.reason),
-            ("운영자 기대 효과", region.benefit),
-        )
-        rows = "".join(
-            f"<div><dt>{title}</dt><dd>"
-            + "".join(f"<p>{escape(paragraph)}</p>" for paragraph in body.splitlines())
-            + "</dd></div>"
-            for title, body in items
-        )
-        st.html(f'<dl class="nefty-spec-notes">{rows}</dl>')
 
 
 def main() -> None:
@@ -126,22 +133,8 @@ def main() -> None:
     st.html(ROOT / "screen_spec.css")
     with st.container(key="nefty_screen_spec"):
         st.html('<header class="nefty-spec-heading"><h1>화면 설계</h1></header>')
-        area, view = st.columns((2, 1), vertical_alignment="bottom")
-        selected = area.selectbox(
-            "화면 영역",
-            range(len(REGIONS)),
-            format_func=lambda index: REGIONS[index].title,
-            key="nefty_spec_region",
-        )
-        zoom = view.toggle("강조 영역 확대", key="nefty_spec_zoom")
-        region = REGIONS[selected]
-        with st.container(key="nefty_spec_panels"):
-            preview, explanation = st.columns((1.75, 1), gap="small", vertical_alignment="top")
-            with preview:
-                render_preview(region, zoom)
-            with explanation:
-                render_explanation(region)
-        st.caption("화면 예시 · 쇼핑몰 시나리오 60건, LightGBM 0753 모델")
+        for region in REGIONS:
+            render_region(region)
 
 
 if __name__ == "__main__":
