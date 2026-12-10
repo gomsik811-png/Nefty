@@ -57,16 +57,18 @@
 }
 .st-key-nefty_spec_explanation h3 {
   font-size: 1.25rem;
+  margin: 0 0 0.9rem;
   padding: 0;
   word-break: keep-all;
 }
 .nefty-spec-notes {
   display: grid;
-  gap: 0.72rem;
+  gap: 1rem;
   margin: 0;
+  padding: 0.75rem 0 0;
 }
 .nefty-spec-notes dt {
-  margin-bottom: 0.15rem;
+  margin-bottom: 0.26rem;
   color: #8ae9ef;
   font-weight: 650;
 }
