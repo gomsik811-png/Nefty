@@ -29,6 +29,7 @@ _picker = st.components.v2.component(
             cursor: pointer;
         }
         button:hover { border-color: var(--st-primary-color, #22d3ee); }
+        button:focus-visible { outline: 2px solid var(--st-primary-color, #22d3ee); outline-offset: 2px; }
         p:empty { display: none; }
         p { margin: 0.45rem 0 0; font-size: 0.85em; }
     """,
@@ -44,20 +45,20 @@ _picker = st.components.v2.component(
                 input.value = "";
                 if (!file) return;
                 if (!file.name.toLowerCase().endsWith(".csv")) {
-                    status.textContent = "CSV 파일을 선택해 주세요.";
+                    status.textContent = "지원 형식 · .csv";
                     return;
                 }
                 if (file.size > data.maxBytes) {
-                    status.textContent = `이 방식은 최대 ${data.maxMb}MB까지 읽을 수 있어요.`;
+                    status.textContent = `파일 크기 초과 · 최대 ${data.maxMb}MB`;
                     return;
                 }
                 button.disabled = true;
                 try {
                     const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
                     setTriggerValue("csv", { name: file.name, text });
-                    status.textContent = "CSV 검증을 요청했어요.";
+                    status.textContent = "CSV 검증 중";
                 } catch {
-                    status.textContent = "파일을 읽을 수 없어요. UTF-8로 저장한 CSV인지 확인해 주세요.";
+                    status.textContent = "파일 읽기 실패 · UTF-8 CSV 확인";
                 } finally {
                     button.disabled = false;
                 }
@@ -78,15 +79,15 @@ def select_session_csv():
 
 def session_csv_source(selection):
     if not isinstance(selection, dict):
-        raise ValueError("CSV 선택 정보가 올바르지 않아요.")
+        raise ValueError("CSV 선택 정보 형식 오류")
     name = selection.get("name")
     content = selection.get("text")
     if not isinstance(name, str) or not isinstance(content, str):
-        raise ValueError("CSV 파일 이름과 본문이 필요해요.")
+        raise ValueError("CSV 파일 이름 또는 본문 누락")
     name = Path(name).name
     if not name.casefold().endswith(".csv"):
-        raise ValueError("CSV 파일을 선택해 주세요.")
+        raise ValueError("지원 형식: .csv")
     payload = content.encode("utf-8")
     if len(payload) > MAX_CSV_BYTES:
-        raise ValueError(f"이 방식은 최대 {MAX_CSV_MB}MB까지 읽을 수 있어요.")
+        raise ValueError(f"파일 크기 초과 · 최대 {MAX_CSV_MB}MB")
     return BytesIO(payload), name

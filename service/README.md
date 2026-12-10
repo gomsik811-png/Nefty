@@ -76,9 +76,9 @@ NEFTY_MODEL_PROFILE=split_v3 .venv/bin/python -m streamlit run app.py --server.a
 
 [로컬 비교 화면](http://127.0.0.1:8515/)에서도 **탐지 시작**으로 같은 Flow 60건을 판정합니다. 두 모델의 판정 결과는 같습니다.
 
-## 서버에서 실행 (소개 페이지 + 대시보드, 0753 모델)
+## 서버에서 실행 (프로젝트 소개 · 화면설계서 · 관제 대시보드)
 
-`run_server.sh`가 `home.py`를 띄웁니다. 소개 페이지가 첫 화면이고, **관제 대시보드** 메뉴에서 0753(`split_v3`) 모델로 실제 추론합니다. 기본 주소는 `127.0.0.1:8520`입니다.
+`run_server.sh`가 `home.py`를 띄웁니다. 사이드바에 **프로젝트 소개 → 화면설계서 → 관제 대시보드**가 표시됩니다. 화면설계서에서 실제 화면의 강조 영역과 설계 근거를 확인합니다. 관제 대시보드는 0753(`split_v3`) 모델로 추론합니다. 기본 주소는 `127.0.0.1:8520`입니다.
 
 1. **가상 환경**: `service/`에서 아래 명령을 실행합니다.
 
@@ -90,16 +90,28 @@ NEFTY_MODEL_PROFILE=split_v3 .venv/bin/python -m streamlit run app.py --server.a
    `ensurepip`가 없다는 오류가 나면 관리자가 `sudo apt install python3-venv`를 한 번 실행한 뒤 다시 합니다.
 2. **모델과 시연 CSV**: [현우 0753 폴더](https://drive.google.com/drive/folders/1SqmEsfoAjjW66o4uRSqE2HCqkwC3jD5p)의 `model.joblib`, `preprocess.json`, `run_info.json`을 `service/artifacts/split_v3/`에 넣습니다. [서비스 시연 자료](https://drive.google.com/drive/folders/1TnsiJbrdyjbc48231EznPAZ_RVhZOvg-)의 `split_v3_test_replay_sample.csv`와 `nefty_shopping_mall_scenario.csv`는 `service/`에 넣습니다. 내 PC에서 받았다면 `scp`로 옮깁니다.
 3. **실행**: `nohup ./run_server.sh > server.log 2>&1 &`. 모델 파일이 빠졌으면 무엇이 없는지 출력하고 멈춥니다. LightGBM이 쓰는 `libgomp`가 시스템에 없으면 scikit-learn에 들어 있는 사본을 자동으로 씁니다.
-4. **확인**: `curl -s 127.0.0.1:8520/_stcore/health`가 `ok`면 정상입니다. 종료는 `kill $(pgrep -f "streamlit run home.py")`입니다.
+4. **확인**: `curl -s 127.0.0.1:8520/_stcore/health`가 `ok`면 정상입니다.
 
 - **포트·모델 바꾸기**: `PORT=8600 ./run_server.sh`, `NEFTY_MODEL_PROFILE=split_v2 ./run_server.sh`(0746 비교 모델, `artifacts/`에 파일 필요).
 - **외부 접속**: ngrok 같은 터널의 대상을 `localhost:8520`으로 지정합니다. Streamlit은 WebSocket(`/_stcore/stream`)을 쓰지만 http 터널에서 그대로 동작합니다. 터널 없이 확인할 때는 내 PC에서 `ssh -L 8520:127.0.0.1:8520 <서버>` 후 `http://localhost:8520`을 엽니다.
 
+### 실행 중인 서버 업데이트
+
+서버의 기존 Nefty 저장소에서 현재 브랜치와 작업 상태를 확인한 뒤 업데이트합니다.
+
+```bash
+git branch --show-current
+git status --short
+git pull --ff-only origin 'feature/명현-nefty-dashboard'
+```
+
+작업 트리가 깨끗하고 브랜치가 `feature/명현-nefty-dashboard`일 때 적용합니다. 기존 Streamlit 프로세스를 사용하던 방식으로 다시 시작합니다. ngrok은 현재 포트에 연결한 상태로 두고 공개 주소에서 **화면설계서**와 **관제 대시보드**를 확인합니다.
+
 ## CSV 재생과 결과 확인
 
 - 입력은 학습 특성 69개를 담은 UTF-8 CSV입니다. `replay_order`가 없으면 파일 순서대로 재생합니다. 수집 시각, 실제 유형, `src_ip`, `dst_ip`, `target_server`는 선택 정보이며 추론에서는 특성 69개만 사용합니다.
-- **탐지 시작**과 **일시 중지**로 수신을 제어하고, 사이드바 **초기화**로 처음 상태로 돌아갑니다. 상단에서 위험 상태별 건수와 유형별 탐지 건수를 보고, 공격 흐름 그래프에서 개별 Flow 상세를 확인합니다.
-- 개별 Flow는 공격 점수가 기본 70% 이상이면 **공격 의심**, 40% 이상이고 의심 기준 미만이면 **주의**, 40% 미만이면 **정상**입니다. 구간 배너는 최근 10건이 모두 모였을 때 공격 의심이 5건 이상(임시 기준 50%)이면 **공격 진행 중**으로, 나머지는 **정상**으로 표시합니다. 지속 시간은 구간이 시작한 뒤 받은 건수에 1초를 곱한 값입니다.
+- **탐지 시작**, **일시 중지**, **탐지 재개**로 수신을 제어합니다. **다시 재생**은 같은 입력의 재생 기록을 초기화합니다. 사이드바 **초기화**는 기본 시나리오 대기 상태로 돌아갑니다. 상단에서 누적 판정과 유형별 예측 건수를 확인합니다. **Flow 선택**은 최근 Flow를 자동 표시하며, 번호를 직접 선택하면 해당 기록을 유지합니다.
+- 개별 Flow는 공격 점수가 기본 70% 이상이면 **공격 의심**, 40% 이상이고 의심 기준 미만이면 **주의**, 40% 미만이면 **정상**입니다. 구간 배너는 10건을 모으기 전에는 **집계 대기**로 표시합니다. 이후 최근 10건 중 공격 의심이 5건 이상이면 **공격 진행 중**, 5건 미만이면 **정상**입니다. 공격 진행 중에는 대표 유형과 시작 Flow 번호도 표시합니다.
 - **처리 성능**(기본 접힘)은 평균 추론 시간, 단건 실측 P95, 추론 처리량을 보여 줍니다. 추론 시간에는 입력 변환·모델 실행·결과 구성이 포함됩니다. 한 번에 여러 건을 분석하면 호출 시간을 건수로 나눠 기록합니다. 네트워크 전송, 수신 대기와 브라우저 표시 시간은 별도입니다.
 - 정답 라벨이 있는 입력이면 접힌 **검증 · 정답 라벨과 비교** 영역에 유형별 재현율과 예측이 틀린 Flow를 보여 줍니다. 탐지 로그는 현재 접속 세션에 있으며 새로고침하면 초기화됩니다. **탐지 로그 내려받기 (CSV)**로 저장할 수 있습니다.
 

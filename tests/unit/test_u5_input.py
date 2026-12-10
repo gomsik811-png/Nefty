@@ -28,14 +28,14 @@ def duplicate_rate(frame) -> BytesIO:
 
 
 BAD_CSVS = {
-    "1_empty": (lambda f: BytesIO(b""), "첫 줄에 컬럼 이름이 필요해요"),
-    "2_header_only": (lambda f: csv_bytes(f.head(0)), "분석할 Flow가 없어요"),
+    "1_empty": (lambda f: BytesIO(b""), "CSV 헤더 누락"),
+    "2_header_only": (lambda f: csv_bytes(f.head(0)), "분석 대상 Flow 0건"),
     "3_missing_rate": (lambda f: csv_bytes(f.drop(columns=["Rate"])), "필수 특성 1개 누락"),
     "4_duplicate_column": (duplicate_rate, "중복 컬럼 이름"),
     "5_text_in_rate": (lambda f: csv_bytes(f.assign(Rate=f["Rate"].astype(object).where(f.index != 1, "abc"))),
                        "숫자로 읽을 수 없는 특성 값"),
     "6a_replay_order_zero": (lambda f: csv_bytes(f.assign(replay_order=[0, 1, 2])), "1 이상의 정수"),
-    "6b_replay_order_duplicate": (lambda f: csv_bytes(f.assign(replay_order=[1, 1, 2])), "재생 순번이 중복"),
+    "6b_replay_order_duplicate": (lambda f: csv_bytes(f.assign(replay_order=[1, 1, 2])), "재생 순번 중복"),
 }
 
 
@@ -53,7 +53,7 @@ def test_u5c_over_5mb_is_rejected():
 
 
 def test_u5c_non_csv_name_is_rejected():
-    with pytest.raises(ValueError, match="CSV 파일을 선택해 주세요"):
+    with pytest.raises(ValueError, match="지원 형식"):
         session_csv_source({"name": "flows.txt", "text": "a,b\n1,2\n"})
 
 
