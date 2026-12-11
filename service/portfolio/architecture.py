@@ -92,9 +92,9 @@ N = {node.id: node for node in (
     )),
     # offline training path
     Node("raw", 20, 490, 140, 60, "원본 데이터셋", ("UIA-IOT-IDS Original", "5개 클래스 라벨")),
-    Node("code", 20, 558, 140, 60, "공용 코드 저장소", ("dataset.py · results.py", "학습·서비스 같은 전처리")),
-    Node("train", 212, 500, 150, 106, "학습·평가·선정", ("split_v2 그룹 층화 분할", "모델 학습·평가", "관문 → Macro F1 → FPR")),
-    Node("bundle", 410, 494, 140, 120, "모델 묶음 저장소", ("runs/ 실행별 폴더", "모델 · 전처리 명세", "· 실행 정보"), "cylinder"),
+    Node("code", 20, 558, 140, 60, "공용 코드 저장소", ("공용 전처리 스크립트", "학습·서비스 같은 전처리")),
+    Node("train", 212, 500, 150, 106, "학습·평가·선정", ("그룹 단위 층화 분할", "모델 학습·평가", "관문 → Macro F1 → FPR")),
+    Node("bundle", 410, 494, 140, 120, "모델 묶음 저장소", ("실행별 결과 폴더", "모델 · 전처리 명세", "· 실행 정보"), "cylinder"),
     Node("rdb", 690, 494, 140, 106, "결과 DB", ("예측·상태·성능 기록", "(설계 가정)"), "cylinder", True),
     # notes
     Node("note_rule", 884, 464, 304, 76, "핵심 조건", (
@@ -113,7 +113,7 @@ OPERATOR = (1112, 318)  # head centre of the operator figure
 
 GROUPS = (
     Group(10, 18, 712, 148, "운영 환경 · 설계 가정 (점선)", design=True),
-    Group(176, 202, 656, 228, "추론 모듈 · service/ · 단일 프로세스"),
+    Group(176, 202, 656, 228, "추론 모듈 · 단일 프로세스"),
     Group(846, 202, 342, 228, "웹앱 · Streamlit"),
     Group(10, 462, 556, 164, "오프라인 학습 경로 · Colab · Drive"),
 )

@@ -31,6 +31,18 @@ def rich(value) -> str:
     return BOLD.sub(r"<b>\1</b>", text(value))
 
 
+# Run IDs and split names are team-internal; the page shows the general names.
+MODEL_NAMES = {"0753": "LightGBM 최종 모델", "0746": "LightGBM 1차 모델"}
+
+
+def model_name(run_id: str) -> str:
+    return next((name for key, name in MODEL_NAMES.items() if f"-{key}_" in run_id), "LightGBM 모델")
+
+
+def plain_source(value: str) -> str:
+    return re.sub(r"split_v\d+ train", "학습 데이터", str(value))
+
+
 def anchor(slide_id: str) -> str:
     return f"pf-{slide_id}"
 
@@ -366,7 +378,7 @@ def correlation_list_html(slide: dict, correlation: dict) -> str:
         )
     return (
         f'<ol class="pf-corr">{"".join(items)}</ol>'
-        f'<p class="pf-axis">상관비 η (0–1) · 막대는 0–1 기준 · {text(correlation["source"])}</p>'
+        f'<p class="pf-axis">상관비 η (0–1) · 막대는 0–1 기준 · {text(plain_source(correlation["source"]))}</p>'
     )
 
 
@@ -550,7 +562,7 @@ def slide_html(number: int, total: int, slide: dict, content: dict, correlation:
         body = columns_body(slide, content, correlation)
         if correlation is not None:
             slide = dict(slide, title=slide.get("result_title", slide["title"]),
-                         source=f'{slide["source"]} · {correlation["source"]}')
+                         source=f'{slide["source"]} · {plain_source(correlation["source"])}')
         tail = slide_tail_html(slide)
     else:
         body = BODIES[slide["layout"]](slide, content)
@@ -574,8 +586,8 @@ def demo_title(slide: dict, summary: dict | None) -> str:
 def demo_stats_html(slide: dict, summary: dict | None) -> str:
     if summary is None:
         return missing_html(slide["missing"])
-    source = "로컬 통합 검증 기록" if summary["generated_by"] == "record" else "build_demo_summary.py 실행 결과"
-    source += f" · {summary['model_run_id'].split('_')[0]}"
+    source = "로컬 통합 검증 기록" if summary["generated_by"] == "record" else "시연 요약 생성 결과"
+    source += f" · {model_name(summary['model_run_id'])}"
     stats = [
         {"value": f"{summary['total']:,}건", "label": "재생한 Flow", "note": "1초에 1건씩 재생", "source": source},
         {"value": f"{summary['suspect_count']:,}건", "label": "공격 의심",
@@ -595,7 +607,9 @@ def demo_head_html(number: int, total: int, slide: dict, summary: dict | None) -
 
 
 def demo_tail_html(slide: dict, summary: dict | None) -> str:
-    source = slide["source"] if summary is None else f"{summary['source']} · {summary['scenario']} · 모델 {summary['model_run_id']}"
+    source = slide["source"] if summary is None else (
+        f"서비스 구현 기능 명세 · 로컬 통합 검증 기록 · 쇼핑몰 시나리오 {summary['total']:,}건 · {model_name(summary['model_run_id'])}"
+    )
     return evidence_html(slide.get("evidence")) + f'<footer class="pf-source">출처 · {text(source)}</footer>'
 
 
