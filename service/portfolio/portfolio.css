@@ -149,6 +149,7 @@ html:has(.st-key-pf_cover) {
   line-height: 1.7;
 }
 .pf-nobr { white-space: nowrap; }
+.pf-title { text-wrap: balance; }
 .pf-disclaimer { margin: 0; color: var(--pf-muted); font-size: 0.8rem; }
 .st-key-pf_cover_actions,
 .st-key-pf_demo_actions { gap: 0.7rem; flex-wrap: wrap; }
