@@ -108,7 +108,7 @@ class AppendixAndDiagramTests(unittest.TestCase):
         preprocess = json.loads((Path(__file__).resolve().parents[1] / "artifacts/split_v3/preprocess.json").read_text())
         appendix = [slide for slide in self.content["slides"] if slide["layout"] == "glossary"]
         self.assertEqual(len(appendix), 2)
-        self.assertEqual(self.content["slides"][-1]["id"], "refs")
+        self.assertEqual([slide["id"] for slide in self.content["slides"][-2:]], ["refs", "wbs"])
         areas = {area["name"]: area["columns"] for area in slides.column_areas(self.content)}
         shown = [column for slide in appendix for names in slide["areas"] for name in names for column in areas[name]]
         self.assertEqual(sorted(shown), sorted(preprocess["features"]))
@@ -116,6 +116,19 @@ class AppendixAndDiagramTests(unittest.TestCase):
         html = "".join(slides.glossary_body(slide, self.content) for slide in appendix)
         self.assertEqual(html.count("<tr>"), 69)
         self.assertNotIn("[보충]", html)
+
+    def test_team_opens_the_deck_and_wbs_gantt_marks_only_listed_days(self):
+        self.assertEqual(self.content["slides"][0]["id"], "team")
+        wbs = self.content["slides"][-1]
+        areas = {area["name"] for area in wbs["areas"]}
+        self.assertEqual(len(wbs["tasks"]), 15)
+        for task in wbs["tasks"]:
+            self.assertIn(task["area"], areas)
+            self.assertTrue(task["days"])
+            self.assertTrue(all(0 <= day < len(wbs["days"]) and not wbs["days"][day].get("off") for day in task["days"]))
+        html = slides.slide_html(len(self.content["slides"]), len(self.content["slides"]), wbs, self.content)
+        self.assertEqual(html.count('class="pf-wbs-task"'), 15)
+        self.assertEqual(html.count('<i class="pf-wbs-bar'), sum(len(task["days"]) for task in wbs["tasks"]))
 
     def test_diagram_edges_connect_known_nodes_and_current_reaches_the_operator(self):
         nodes = set(architecture.N) | {"op"}

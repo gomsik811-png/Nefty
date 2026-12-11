@@ -913,3 +913,29 @@ html:has(.st-key-pf_cover) {
   .pf-cover-art { display: none; }
   [class*="st-key-pf_slide_"], .st-key-pf_cover { min-height: auto; }
 }
+
+/* ── WBS gantt ────────────────────────────────────────────────────────── */
+.pf-wbs-wrap { overflow-x: auto; border: 1px solid var(--pf-line); border-radius: 14px; background: var(--pf-panel); }
+.pf-wbs { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.pf-wbs th, .pf-wbs td { border-bottom: 1px solid var(--pf-line); padding: 0.5rem 0.55rem; text-align: left; vertical-align: middle; }
+.pf-wbs tbody tr:last-child td { border-bottom: 0; }
+.pf-wbs th { color: var(--pf-sub); font-size: 0.74rem; font-weight: 700; background: #152233; white-space: nowrap; }
+.pf-wbs th.pf-wbs-day { text-align: center; padding: 0.45rem 0; width: 2.35rem; }
+.pf-wbs th.pf-wbs-day.pf-wbs-off { width: 1.85rem; font-size: 0.66rem; }
+.pf-wbs th.pf-wbs-day small { display: block; color: var(--pf-muted); font-weight: 400; font-size: 0.6rem; letter-spacing: -0.02em; }
+.pf-wbs .pf-wbs-off { background: rgba(133, 151, 171, 0.07); color: var(--pf-muted); }
+.pf-wbs-task { color: var(--pf-text); border-left: 3px solid var(--area); white-space: nowrap; }
+.pf-wbs-task code {
+  font-family: "JetBrains Mono", Consolas, monospace; font-size: 0.76rem; color: var(--pf-muted);
+  background: transparent; padding: 0; margin-right: 0.55rem;
+}
+.pf-wbs-owner { color: var(--pf-text); white-space: nowrap; }
+.pf-wbs-owner small { color: var(--pf-muted); font-size: 0.78rem; }
+.pf-wbs td.pf-wbs-cell { padding: 0; }
+.pf-wbs-bar { display: block; height: 0.9rem; margin: 0 -2px; }
+.pf-wbs-start { margin-left: 0.3rem; border-top-left-radius: 0.45rem; border-bottom-left-radius: 0.45rem; }
+.pf-wbs-end { margin-right: 0.3rem; border-top-right-radius: 0.45rem; border-bottom-right-radius: 0.45rem; }
+.pf-wbs-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin: 0 !important; padding: 0; list-style: none; color: var(--pf-sub); font-size: 0.8rem; }
+.pf-wbs-legend li { display: flex; align-items: center; gap: 0.4rem; }
+.pf-wbs-legend i { width: 0.9rem; height: 0.55rem; border-radius: 0.3rem; display: inline-block; }
+.pf-wbs-legend-off::before { content: ""; width: 0.9rem; height: 0.9rem; border-radius: 0.2rem; background: rgba(133, 151, 171, 0.18); }

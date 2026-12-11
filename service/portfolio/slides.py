@@ -539,6 +539,40 @@ def refs_body(slide: dict, content: dict) -> str:
     )
 
 
+def wbs_body(slide: dict, content: dict) -> str:
+    """Gantt table of the WBS: one row per task, one column per calendar day."""
+    colors = {area["name"]: area["color"] for area in slide["areas"]}
+    days = slide["days"]
+    head = "".join(
+        f'<th class="pf-wbs-day{" pf-wbs-off" if day.get("off") else ""}">{text(day["label"])}<small>{text(day["date"])}</small></th>'
+        for day in days
+    )
+    rows = []
+    for task in slide["tasks"]:
+        marked = set(task["days"])
+        cells = []
+        for index, day in enumerate(days):
+            off = " pf-wbs-off" if day.get("off") else ""
+            if index in marked:
+                ends = ("" if index - 1 in marked else " pf-wbs-start") + ("" if index + 1 in marked else " pf-wbs-end")
+                cells.append(f'<td class="pf-wbs-cell{off}"><i class="pf-wbs-bar{ends}" style="background:{colors[task["area"]]}"></i></td>')
+            else:
+                cells.append(f'<td class="pf-wbs-cell{off}"></td>')
+        owners = text(task["owner"]) + (f'<small> · {text(task["sub"])}</small>' if task["sub"] else "")
+        rows.append(
+            f'<tr><td class="pf-wbs-task" style="--area:{colors[task["area"]]}"><code>{text(task["id"])}</code>{text(task["name"])}</td>'
+            f'<td class="pf-wbs-owner">{owners}</td>{"".join(cells)}</tr>'
+        )
+    legend = "".join(
+        f'<li><i style="background:{area["color"]}"></i>{text(area["name"])}</li>' for area in slide["areas"]
+    )
+    return (
+        f'<div class="pf-wbs-wrap"><table class="pf-wbs"><thead><tr><th>업무</th><th>주담당 · 부담당</th>{head}</tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+        f'<ul class="pf-wbs-legend">{legend}<li class="pf-wbs-legend-off">주말 · 예비일</li></ul>'
+    )
+
+
 BODIES = {
     "background": background_body,
     "compare": compare_body,
@@ -554,6 +588,7 @@ BODIES = {
     "team": team_body,
     "glossary": glossary_body,
     "refs": refs_body,
+    "wbs": wbs_body,
 }
 
 
