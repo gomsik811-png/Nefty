@@ -16,14 +16,19 @@ from portfolio.content import (
 )
 
 BOLD = re.compile(r"\*\*(.+?)\*\*")
+NO_BREAK = re.compile(r"(\b[A-Z]{1,2}-\d{2}\b|#[\d,]+–#[\d,]+)")
 
 
 def text(value) -> str:
-    return escape(str(value))
+    """Escape a value; a newline in content.json is a line break between sentences."""
+    html = escape(str(value)).replace("\n", "<br>")
+    # Keep a "·" separator at the end of the line, and codes like D-01 and ranges like #12–#55 on one line.
+    html = html.replace(" · ", "\u00a0· ")
+    return NO_BREAK.sub(r'<span class="pf-nobr">\1</span>', html)
 
 
 def rich(value) -> str:
-    return BOLD.sub(r"<b>\1</b>", escape(str(value)))
+    return BOLD.sub(r"<b>\1</b>", text(value))
 
 
 def anchor(slide_id: str) -> str:

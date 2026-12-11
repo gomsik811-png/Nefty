@@ -22,6 +22,10 @@ html:has(.st-key-pf_cover) {
 /* ── frame ─────────────────────────────────────────────────────────────── */
 .st-key-pf_cover,
 [class*="st-key-pf_slide_"] {
+  /* Korean wraps at spaces, never inside a word; long code names may still break. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
   --pf-panel: #131e2c;
   --pf-panel2: #172333;
   --pf-line: #27384b;
@@ -139,11 +143,12 @@ html:has(.st-key-pf_cover) {
 }
 .pf-cover-lead {
   margin: 0.8rem 0 0;
-  max-width: 34rem;
+  max-width: 39rem;
   color: var(--pf-sub);
   font-size: 1.02rem;
   line-height: 1.7;
 }
+.pf-nobr { white-space: nowrap; }
 .pf-disclaimer { margin: 0; color: var(--pf-muted); font-size: 0.8rem; }
 .st-key-pf_cover_actions,
 .st-key-pf_demo_actions { gap: 0.7rem; flex-wrap: wrap; }
