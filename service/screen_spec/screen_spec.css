@@ -10,148 +10,201 @@
 .st-key-nefty_screen_spec {
   --spec-highlight: #ff5353;
   container: nefty-spec / inline-size;
-  gap: 1.35rem;
+  gap: 1.3rem;
 }
 
 .nefty-spec-heading {
   border-inline-start: 3px solid #22d3ee;
   padding-inline-start: 0.95rem;
 }
+
 .nefty-spec-heading h1 {
   font-size: clamp(1.75rem, 3.2vw, 2.55rem);
   padding: 0;
 }
 
-.nefty-spec-section {
-  border-top: 1px solid #27384b;
-  padding-top: 1rem;
-}
-.nefty-spec-section h2 {
-  margin: 0;
-  padding: 0;
-  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
-  word-break: keep-all;
-}
-.nefty-spec-section .nefty-spec-caption {
-  margin: 0.32rem 0 0.95rem;
-  color: #afbed0;
-  font-size: 0.88rem;
+.nefty-overview {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
 }
 
-.nefty-spec-story {
-  --story-gap: 1.85rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-  gap: var(--story-gap);
+.nefty-overview-map {
+  position: sticky;
+  top: 3.75rem;
+  z-index: 2;
+  width: min(100%, calc(69vh * 1.2323));
 }
-.nefty-spec-story .nefty-spec-figure {
-  align-self: start;
-  position: relative;
-  min-width: 0;
+
+.nefty-overview-map figure {
   margin: 0;
 }
-.nefty-spec-image {
+
+.nefty-overview-canvas {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border: 1px solid #35485d;
   border-radius: 0.65rem;
-  background: #131e2c;
+  background: #101925;
 }
-.nefty-spec-image img {
-  position: absolute;
+
+.nefty-overview-context {
   display: block;
-  max-width: none;
-  object-fit: fill;
+  width: 100%;
+  height: auto;
 }
-.nefty-spec-context {
-  filter: blur(7px) brightness(0.47);
+
+.nefty-overview.is-ready .nefty-overview-context {
+  filter: blur(1.8px) brightness(0.66);
 }
-.nefty-spec-outline {
+
+.nefty-overview-sharp {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+
+.nefty-overview-area {
   position: absolute;
   box-sizing: border-box;
-  left: var(--focus-left);
-  top: var(--focus-top);
-  width: var(--focus-width);
-  height: var(--focus-height);
-  border: 4px solid var(--spec-highlight);
-  border-radius: 0.3rem;
-  box-shadow: 0 0 0 1px #271011;
-  pointer-events: none;
+  border: 1px dashed #8494a9;
+  border-radius: 0.27rem;
 }
-.nefty-spec-connector {
-  position: absolute;
+
+.nefty-overview-area[aria-current="true"] {
   z-index: 1;
-  top: var(--focus-center-y);
-  left: calc(var(--focus-right) - 2px);
-  width: calc(100% - var(--focus-right) + var(--story-gap) + 2px);
-  height: 3px;
+  border: 3px solid var(--spec-highlight);
+}
+
+.nefty-overview-area span {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.28rem;
+  white-space: nowrap;
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.2rem;
+  background: #172335;
+  color: #e3edf8;
+  font-size: 0.69rem;
+  font-weight: 650;
+}
+
+.nefty-overview-area:hover span,
+.nefty-overview-area:focus-visible span {
+  background: #2b4860;
+}
+
+.nefty-overview-area[aria-current="true"] span {
+  background: #a82d38;
+  color: white;
+}
+
+.nefty-overview-area:focus-visible {
+  outline: 2px solid #e8faff;
+  outline-offset: -3px;
+}
+
+.nefty-overview-map figcaption {
+  margin-top: 0.6rem;
+  color: #afbed0;
+  font-size: 0.82rem;
+}
+
+.nefty-overview-details {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.nefty-overview-card {
+  scroll-margin-top: 4.2rem;
+  padding: 1rem 1.05rem 1.15rem;
+  border: 1px solid #314459;
+  border-radius: 0.65rem;
+  background: #131e2c;
+}
+
+.nefty-overview-card.is-active {
+  border-color: var(--spec-highlight);
+}
+
+.nefty-overview-card h2 {
+  margin: 0 0 0.9rem;
+  padding: 0;
+  font-size: 1.25rem;
+  word-break: keep-all;
+}
+
+.nefty-overview .nefty-overview-notes {
+  display: grid;
+  gap: 0.78rem;
+  margin: 0;
+  padding: 0;
+}
+
+.nefty-overview-notes dt {
+  margin-bottom: 0.24rem;
+  color: #8ae9ef;
+  font-size: 0.91rem;
+  font-weight: 650;
+}
+
+.nefty-overview-notes dd {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.nefty-overview-notes dd p {
+  margin: 0;
+  color: #d5e2ee;
+  font-size: 0.88rem;
+  line-height: 1.46;
+  word-break: keep-all;
+}
+
+.nefty-overview-connector {
+  position: absolute;
+  z-index: 3;
+  height: 2px;
+  border-radius: 2px;
   background: var(--spec-highlight);
-  box-shadow: 0 0 0 1px #291518;
-  transform: translateY(-50%);
+  transform-origin: left center;
   pointer-events: none;
 }
-.nefty-spec-connector::after {
+
+.nefty-overview-connector[hidden] {
+  display: none;
+}
+
+.nefty-overview-connector::after {
   content: "";
   position: absolute;
   right: 0;
   top: 50%;
-  width: 0.65rem;
-  height: 0.7rem;
+  width: 0.61rem;
+  height: 0.62rem;
   background: var(--spec-highlight);
   clip-path: polygon(0 0, 100% 50%, 0 100%);
   transform: translateY(-50%);
 }
 
-.nefty-spec-explanation {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 1.15rem;
-  border: 1px solid #314459;
-  border-radius: 0.65rem;
-  background: #131e2c;
-}
-.nefty-spec-explanation .nefty-spec-notes {
-  display: grid;
-  gap: 0.93rem;
-  margin: 0;
-  padding: 0;
-}
-.nefty-spec-notes dt {
-  margin-bottom: 0.28rem;
-  color: #8ae9ef;
-  font-weight: 650;
-}
-.nefty-spec-notes dd {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-}
-.nefty-spec-notes dd p {
-  margin: 0;
-  color: #d5e2ee;
-  font-size: 0.9rem;
-  line-height: 1.48;
-  word-break: keep-all;
-}
-
-@container nefty-spec (max-width: 700px) {
-  .nefty-spec-story {
+@container nefty-spec (max-width: 680px) {
+  .nefty-overview {
     grid-template-columns: minmax(0, 1fr);
-    --story-gap: 1.45rem;
+    gap: 1.2rem;
   }
-  .nefty-spec-connector {
-    top: calc(var(--focus-bottom) - 2px);
-    left: var(--focus-center-x);
-    width: 3px;
-    height: calc(100% - var(--focus-bottom) + var(--story-gap) + 2px);
-    transform: translateX(-50%);
+  .nefty-overview-map {
+    justify-self: center;
+    width: min(100%, calc(42vh * 1.2323));
+    padding-bottom: 0.35rem;
+    background: #0e1724;
   }
-  .nefty-spec-connector::after {
-    top: auto;
-    bottom: -1px;
-    right: 50%;
-    transform: translateX(50%) rotate(90deg);
+  .nefty-overview-card {
+    scroll-margin-top: min(57vh, 27rem);
   }
 }
