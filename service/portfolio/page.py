@@ -7,8 +7,9 @@ reads only portfolio/ files, so it opens without the model or the demo CSV.
 import streamlit as st
 
 from portfolio import slides
+from portfolio.architecture import DIAGRAM_HEIGHT, architecture_html
 from portfolio.content import (
-    ARCHITECTURE_PATH, STYLE_PATH, load_content, load_demo_summary, load_feature_correlation,
+    STYLE_PATH, load_content, load_demo_summary, load_feature_correlation,
 )
 
 DASHBOARD_PAGE = "app.py"
@@ -31,10 +32,7 @@ def render_cover(content: dict) -> None:
 
 def render_architecture(number: int, total: int, slide: dict) -> None:
     st.html(slides.slide_head_html(number, total, slide))
-    if ARCHITECTURE_PATH.is_file():
-        st.image(str(ARCHITECTURE_PATH), caption=slide["image_caption"])
-    else:
-        st.html(slides.missing_html("시스템 구성도 이미지(portfolio/architecture.png)가 없어 표시하지 않습니다."))
+    st.iframe(architecture_html(), height=DIAGRAM_HEIGHT)
     st.html(slides.slide_tail_html(slide))
 
 

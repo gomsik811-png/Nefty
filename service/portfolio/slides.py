@@ -16,14 +16,31 @@ from portfolio.content import (
 )
 
 BOLD = re.compile(r"\*\*(.+?)\*\*")
+NO_BREAK = re.compile(r"(\b[A-Z]{1,2}-\d{2}\b|#[\d,]+–#[\d,]+)")
 
 
 def text(value) -> str:
-    return escape(str(value))
+    """Escape a value; a newline in content.json is a line break between sentences."""
+    html = escape(str(value)).replace("\n", "<br>")
+    # Keep a "·" separator at the end of the line, and codes like D-01 and ranges like #12–#55 on one line.
+    html = html.replace(" · ", "\u00a0· ")
+    return NO_BREAK.sub(r'<span class="pf-nobr">\1</span>', html)
 
 
 def rich(value) -> str:
-    return BOLD.sub(r"<b>\1</b>", escape(str(value)))
+    return BOLD.sub(r"<b>\1</b>", text(value))
+
+
+# Run IDs and split names are team-internal; the page shows the general names.
+MODEL_NAMES = {"0753": "LightGBM 최종 모델", "0746": "LightGBM 1차 모델"}
+
+
+def model_name(run_id: str) -> str:
+    return next((name for key, name in MODEL_NAMES.items() if f"-{key}_" in run_id), "LightGBM 모델")
+
+
+def plain_source(value: str) -> str:
+    return re.sub(r"split_v\d+ train", "학습 데이터", str(value))
 
 
 def anchor(slide_id: str) -> str:
@@ -79,11 +96,12 @@ def missing_html(message: str) -> str:
 
 def slide_head_html(number: int, total: int, slide: dict, title: str | None = None) -> str:
     lead = f'<p class="pf-lead">{rich(slide["lead"])}</p>' if slide.get("lead") else ""
+    deck = f'<span class="pf-deck">발표 {text(slide["deck_pages"])}</span>' if slide.get("deck_pages") else ""
     return (
         f'<header class="pf-head" id="{anchor(slide["id"])}">'
         f'<div class="pf-kicker"><span class="pf-no">{number:02d}<small> / {total:02d}</small></span>'
         f'<span class="pf-chapter">{text(slide["chapter"])}</span>'
-        f'<span class="pf-deck">발표 {text(slide["deck_pages"])}</span></div>'
+        f'{deck}</div>'
         f'<h2 class="pf-title">{text(title or slide["title"])}</h2>{lead}</header>'
     )
 
@@ -360,7 +378,7 @@ def correlation_list_html(slide: dict, correlation: dict) -> str:
         )
     return (
         f'<ol class="pf-corr">{"".join(items)}</ol>'
-        f'<p class="pf-axis">상관비 η (0–1) · 막대는 0–1 기준 · {text(correlation["source"])}</p>'
+        f'<p class="pf-axis">상관비 η (0–1) · 막대는 0–1 기준 · {text(plain_source(correlation["source"]))}</p>'
     )
 
 
@@ -439,14 +457,68 @@ def limits_body(slide: dict, content: dict) -> str:
     )
 
 
+def outputs_html(outputs: list[str]) -> str:
+    if not outputs:
+        return ""
+    return '<ul class="pf-member-outputs">' + "".join(f"<li>{rich(item)}</li>" for item in outputs) + "</ul>"
+
+
 def team_body(slide: dict, content: dict) -> str:
     members = "".join(
         f'<article class="pf-card pf-member"><div class="pf-avatar">{text(member["name"][-2:])}</div>'
         f'<div class="pf-member-role">{text(member["role"])}</div><h3>{text(member["name"])}</h3>'
-        f'<p>{text(member["work"])}</p><p class="pf-member-wbs">WBS {text(member["wbs"])}</p></article>'
+        f'<p>{text(member["work"])}</p>{outputs_html(member.get("outputs", []))}'
+        f'<p class="pf-member-wbs">WBS {text(member["wbs"])}</p></article>'
         for member in slide["members"]
     )
     return f'<div class="pf-grid pf-grid-4">{members}</div><p class="pf-shared">{text(slide["shared"])}</p>'
+
+
+SUPPLEMENT_MARK = "[보충]"
+TAG_STYLES = {"보충": " pf-gloss-tag-sub", "상수": " pf-gloss-tag-warn"}
+SUPPLEMENT_TEXT = re.compile(r"\s*(?:\(데이터 보고서 \[보충\]\)|\[보충\])")
+
+
+def column_areas(content: dict) -> list[dict]:
+    """Return the feature groups of the column slide, the single source of column meanings."""
+    columns_slide = next(item for item in content["slides"] if item["id"] == "columns")
+    notes = columns_slide["feature_notes"]
+    return [dict(area, notes={name: notes[name] for name in area["columns"]}) for area in columns_slide["areas"]]
+
+
+def glossary_body(slide: dict, content: dict) -> str:
+    """Appendix: column-meaning tables for the feature groups named in the slide."""
+    areas = {area["name"]: area for area in column_areas(content)}
+    tags = {name: label for label, names in slide.get("tags", {}).items() for name in names}
+    columns = []
+    for column_names in slide["areas"]:
+        cards = []
+        for name in column_names:
+            cards.append(glossary_card(areas[name], tags))
+        columns.append(f'<div class="pf-gloss-col">{"".join(cards)}</div>')
+    legend = "".join(f"<li>{rich(item)}</li>" for item in slide.get("legend", []))
+    legend_html = f'<ul class="pf-gloss-legend">{legend}</ul>' if legend else ""
+    return f'<div class="pf-gloss-grid">{"".join(columns)}</div>{legend_html}'
+
+
+def glossary_card(area: dict, tags: dict) -> str:
+    """One feature group as a card with a column → meaning table."""
+    rows = []
+    for column in area["columns"]:
+        note = area["notes"][column]
+        supplement = SUPPLEMENT_MARK in note
+        meaning = text(SUPPLEMENT_TEXT.sub("", note).strip())
+        badges = "".join(
+            f'<span class="pf-gloss-tag{TAG_STYLES.get(kind, "")}">{text(kind)}</span>'
+            for kind in ([tags[column]] if column in tags else []) + (["보충"] if supplement else [])
+        )
+        rows.append(f'<tr><td><code>{text(column)}</code></td><td>{meaning}{badges}</td></tr>')
+    return (
+        f'<article class="pf-card pf-gloss"><header><h3>{text(area["name"])}</h3>'
+        f'<span class="pf-gloss-count">{len(area["columns"])}개</span></header>'
+        f'<p class="pf-gloss-meaning">{text(area["meaning"])}</p>'
+        f'<table class="pf-gloss-table"><tbody>{"".join(rows)}</tbody></table></article>'
+    )
 
 
 def refs_body(slide: dict, content: dict) -> str:
@@ -467,6 +539,40 @@ def refs_body(slide: dict, content: dict) -> str:
     )
 
 
+def wbs_body(slide: dict, content: dict) -> str:
+    """Gantt table of the WBS: one row per task, one column per calendar day."""
+    colors = {area["name"]: area["color"] for area in slide["areas"]}
+    days = slide["days"]
+    head = "".join(
+        f'<th class="pf-wbs-day{" pf-wbs-off" if day.get("off") else ""}">{text(day["label"])}<small>{text(day["date"])}</small></th>'
+        for day in days
+    )
+    rows = []
+    for task in slide["tasks"]:
+        marked = set(task["days"])
+        cells = []
+        for index, day in enumerate(days):
+            off = " pf-wbs-off" if day.get("off") else ""
+            if index in marked:
+                ends = ("" if index - 1 in marked else " pf-wbs-start") + ("" if index + 1 in marked else " pf-wbs-end")
+                cells.append(f'<td class="pf-wbs-cell{off}"><i class="pf-wbs-bar{ends}" style="background:{colors[task["area"]]}"></i></td>')
+            else:
+                cells.append(f'<td class="pf-wbs-cell{off}"></td>')
+        owners = text(task["owner"]) + (f'<small> · {text(task["sub"])}</small>' if task["sub"] else "")
+        rows.append(
+            f'<tr><td class="pf-wbs-task" style="--area:{colors[task["area"]]}"><code>{text(task["id"])}</code>{text(task["name"])}</td>'
+            f'<td class="pf-wbs-owner">{owners}</td>{"".join(cells)}</tr>'
+        )
+    legend = "".join(
+        f'<li><i style="background:{area["color"]}"></i>{text(area["name"])}</li>' for area in slide["areas"]
+    )
+    return (
+        f'<div class="pf-wbs-wrap"><table class="pf-wbs"><thead><tr><th>업무</th><th>주담당 · 부담당</th>{head}</tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+        f'<ul class="pf-wbs-legend">{legend}<li class="pf-wbs-legend-off">주말 · 예비일</li></ul>'
+    )
+
+
 BODIES = {
     "background": background_body,
     "compare": compare_body,
@@ -480,7 +586,9 @@ BODIES = {
     "features": features_body,
     "limits": limits_body,
     "team": team_body,
+    "glossary": glossary_body,
     "refs": refs_body,
+    "wbs": wbs_body,
 }
 
 
@@ -489,7 +597,7 @@ def slide_html(number: int, total: int, slide: dict, content: dict, correlation:
         body = columns_body(slide, content, correlation)
         if correlation is not None:
             slide = dict(slide, title=slide.get("result_title", slide["title"]),
-                         source=f'{slide["source"]} · {correlation["source"]}')
+                         source=f'{slide["source"]} · {plain_source(correlation["source"])}')
         tail = slide_tail_html(slide)
     else:
         body = BODIES[slide["layout"]](slide, content)
@@ -513,8 +621,8 @@ def demo_title(slide: dict, summary: dict | None) -> str:
 def demo_stats_html(slide: dict, summary: dict | None) -> str:
     if summary is None:
         return missing_html(slide["missing"])
-    source = "로컬 통합 검증 기록" if summary["generated_by"] == "record" else "build_demo_summary.py 실행 결과"
-    source += f" · {summary['model_run_id'].split('_')[0]}"
+    source = "로컬 통합 검증 기록" if summary["generated_by"] == "record" else "시연 요약 생성 결과"
+    source += f" · {model_name(summary['model_run_id'])}"
     stats = [
         {"value": f"{summary['total']:,}건", "label": "재생한 Flow", "note": "1초에 1건씩 재생", "source": source},
         {"value": f"{summary['suspect_count']:,}건", "label": "공격 의심",
@@ -534,7 +642,9 @@ def demo_head_html(number: int, total: int, slide: dict, summary: dict | None) -
 
 
 def demo_tail_html(slide: dict, summary: dict | None) -> str:
-    source = slide["source"] if summary is None else f"{summary['source']} · {summary['scenario']} · 모델 {summary['model_run_id']}"
+    source = slide["source"] if summary is None else (
+        f"서비스 구현 기능 명세 · 로컬 통합 검증 기록 · 쇼핑몰 시나리오 {summary['total']:,}건 · {model_name(summary['model_run_id'])}"
+    )
     return evidence_html(slide.get("evidence")) + f'<footer class="pf-source">출처 · {text(source)}</footer>'
 
 

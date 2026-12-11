@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 from app import TYPE_COLORS
 from inference import CLASS_NAMES
-from portfolio import slides
+from portfolio import architecture, slides
 from portfolio.build_demo_summary import summarize_replay
 from portfolio.content import (
     ATTACK_STATE, NORMAL_STATE, STYLE_PATH, WARMUP_STATE, load_content, load_demo_summary,
@@ -98,6 +98,52 @@ class PortfolioContentTests(unittest.TestCase):
 
     def test_text_is_escaped_and_only_bold_markup_is_kept(self):
         self.assertEqual(slides.rich("<i>**굵게**</i>"), "&lt;i&gt;<b>굵게</b>&lt;/i&gt;")
+
+
+class AppendixAndDiagramTests(unittest.TestCase):
+    def setUp(self):
+        self.content = load_content()
+
+    def test_appendix_lists_every_model_feature_once(self):
+        preprocess = json.loads((Path(__file__).resolve().parents[1] / "artifacts/split_v3/preprocess.json").read_text())
+        appendix = [slide for slide in self.content["slides"] if slide["layout"] == "glossary"]
+        self.assertEqual(len(appendix), 2)
+        self.assertEqual([slide["id"] for slide in self.content["slides"][-2:]], ["refs", "wbs"])
+        areas = {area["name"]: area["columns"] for area in slides.column_areas(self.content)}
+        shown = [column for slide in appendix for names in slide["areas"] for name in names for column in areas[name]]
+        self.assertEqual(sorted(shown), sorted(preprocess["features"]))
+        self.assertEqual(len(shown), len(set(shown)))
+        html = "".join(slides.glossary_body(slide, self.content) for slide in appendix)
+        self.assertEqual(html.count("<tr>"), 69)
+        self.assertNotIn("[보충]", html)
+
+    def test_team_opens_the_deck_and_wbs_gantt_marks_only_listed_days(self):
+        self.assertEqual(self.content["slides"][0]["id"], "team")
+        wbs = self.content["slides"][-1]
+        areas = {area["name"] for area in wbs["areas"]}
+        self.assertEqual(len(wbs["tasks"]), 15)
+        for task in wbs["tasks"]:
+            self.assertIn(task["area"], areas)
+            self.assertTrue(task["days"])
+            self.assertTrue(all(0 <= day < len(wbs["days"]) and not wbs["days"][day].get("off") for day in task["days"]))
+        html = slides.slide_html(len(self.content["slides"]), len(self.content["slides"]), wbs, self.content)
+        self.assertEqual(html.count('class="pf-wbs-task"'), 15)
+        self.assertEqual(html.count('<i class="pf-wbs-bar'), sum(len(task["days"]) for task in wbs["tasks"]))
+
+    def test_diagram_edges_connect_known_nodes_and_current_reaches_the_operator(self):
+        nodes = set(architecture.N) | {"op"}
+        edges = {edge.id: edge for edge in architecture.EDGES}
+        for edge in edges.values():
+            with self.subTest(edge=edge.id):
+                self.assertIn(edge.target, nodes)
+        steps = [edge_id for ids, _ in architecture.TIMELINE for edge_id in ids]
+        self.assertEqual(architecture.SOURCES[steps[0]], "shop")
+        self.assertEqual(edges[steps[0]].target, "pdb")
+        self.assertEqual(edges[steps[-1]].target, "op")
+        self.assertTrue(all(architecture.SOURCES[edge_id] in nodes for edge_id in steps))
+        document = architecture.architecture_html()
+        self.assertEqual(document.count("<script>"), 1)
+        self.assertIn("prefers-reduced-motion", document)
 
 
 class KeyColumnsTests(unittest.TestCase):
